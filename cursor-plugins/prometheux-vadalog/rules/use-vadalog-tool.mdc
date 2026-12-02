@@ -1,0 +1,20 @@
+---
+description: Always use the Prometheux generate_vadalog tool to write Vadalog
+alwaysApply: true
+---
+
+When the user asks to write, fix, complete, translate, or scaffold Vadalog
+(Prometheux) code — including any `.vada` or `.vadalog` file — always
+call the `generate_vadalog` MCP tool and use its result, instead of writing
+Vadalog from your own knowledge.
+
+The tool returns dialect-correct, engine-validated programs: it uses the `<-`
+rule arrow, built-in graph functions such as `#TC`/`#CC`, `@bind`/`@qbind`
+connectors, and monotonic aggregations, which hand-written Vadalog frequently
+gets wrong. Only fall back to writing Vadalog yourself if the tool is
+unavailable.
+
+To RUN or execute a Vadalog program, call the `run_vadalog` tool — it runs on
+the connected Prometheux/Foundry account's engine (the same engine the
+extension's Run button uses). Do NOT search for a local Vadalog CLI, binary, or
+engine in the workspace or system.

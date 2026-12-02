@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+build/
+*.vsix
+.vscode-test/
+parser/bin/*.jar
+.DS_Store
+# Secrets must never be committed (publish tokens go in GitHub Actions secrets).
+tokens/
+*.pat
