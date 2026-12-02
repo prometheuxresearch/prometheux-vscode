@@ -2,6 +2,31 @@
 
 ## Install
 
+### From a marketplace
+
+- **VS Code:** search **Prometheux** in the Extensions view (Marketplace id `prometheux.prometheux`).
+- **Cursor / other editors:** the extension is published on [Open VSX](https://open-vsx.org/extension/prometheux/prometheux).
+
+Cursor uses its own extension gallery, which mirrors Open VSX on its own schedule, so a freshly
+published version may not show up in Cursor's search right away. Until it does, install it
+manually (see below).
+
+### Manually from a `.vsix` (Cursor and VS Code)
+
+Download the `.vsix` and install it from the file — `--install-extension` takes a **local path**,
+not a URL. Replace `<version>` with the version you want (e.g. the latest on the
+[Open VSX page](https://open-vsx.org/extension/prometheux/prometheux)):
+
+```bash
+curl -sL "https://open-vsx.org/api/prometheux/prometheux/<version>/file/prometheux.prometheux-<version>.vsix" -o prometheux.vsix
+cursor --install-extension prometheux.vsix --force      # or: code --install-extension prometheux.vsix --force
+```
+
+You can also use the editor's UI: Extensions view → **…** menu → **Install from VSIX…**. Then reload:
+`Cmd/Ctrl+Shift+P` → **Developer: Reload Window**. To uninstall: `cursor --uninstall-extension prometheux.prometheux`.
+
+### From source
+
 ```bash
 git clone https://github.com/prometheuxresearch/prometheux-vscode.git
 cd prometheux-vscode
