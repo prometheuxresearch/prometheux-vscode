@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.3 (preview) — 2026-12-04
+
+- **MCP connects on startup in Cursor:** the extension now activates on `onStartupFinished`, so its
+  in-process MCP server (`generate_vadalog`, `run_vadalog`) registers with Cursor right after the
+  window opens — you no longer have to open a `.vada` / `.vadalog` file first for the MCP to connect.
+- **Fixed the MCP connection flapping / staying red in Cursor:** the Cursor MCP registration handle
+  is now only tracked if it is a real disposable, so the extension deactivates cleanly on reload
+  (no more `a.dispose is not a function`), its HTTP server is closed and the registration torn down
+  — the server no longer lingers on a stale port.
+
 ## 0.2.2 (preview) — 2026-12-02
 
 - **Code completion for Vadalog:** annotations (`@output`, `@bind`, `@qbind`, `@post`, …),

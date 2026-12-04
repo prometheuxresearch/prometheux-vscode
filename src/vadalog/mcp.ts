@@ -23,7 +23,12 @@ interface CursorMcpApi {
   registerServer(config: {
     name: string;
     server: { url: string; headers?: Record<string, string> };
-  }): vscode.Disposable | void;
+  }): vscode.Disposable | Promise<vscode.Disposable> | void;
+}
+
+/** True only for a real VS Code Disposable (an object with a `dispose` method). */
+function isDisposable(value: unknown): value is vscode.Disposable {
+  return typeof (value as vscode.Disposable | undefined)?.dispose === "function";
 }
 function cursorMcp(): CursorMcpApi | undefined {
   return (vscode as unknown as { cursor?: { mcp?: CursorMcpApi } }).cursor?.mcp;
@@ -164,8 +169,12 @@ export async function registerVadalogMcp(
   const url = `http://127.0.0.1:${port}/mcp`;
 
   try {
-    const registration = mcp.registerServer({ name: SERVER_NAME, server: { url } });
-    if (registration) context.subscriptions.push(registration);
+    // registerServer may return a Disposable, a Promise of one, or nothing. Only push a
+    // REAL Disposable: pushing a non-disposable (or a Promise) breaks the extension's
+    // deactivation ("a.dispose is not a function"), which leaves this HTTP server and the
+    // stale registration behind on reload and makes the MCP connection flap.
+    const registration = await Promise.resolve(mcp.registerServer({ name: SERVER_NAME, server: { url } }));
+    if (isDisposable(registration)) context.subscriptions.push(registration);
   } catch (error) {
     // Non-fatal: if Cursor rejects programmatic registration the HTTP server is
     // simply unused; the Copilot path and a manual .cursor/mcp.json stay options.

@@ -2,7 +2,7 @@
   "name": "prometheux",
   "displayName": "Prometheux",
   "description": "Build, run and explore Prometheux ontologies and Vadalog concepts from VS Code.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "preview": true,
   "publisher": "prometheux",
   "author": "Prometheux Limited",
@@ -38,6 +38,7 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
+    "onStartupFinished",
     "onFileSystem:prometheux",
     "onLanguage:vadalog",
     "workspaceContains:**/*.{vada,vadalog}",
