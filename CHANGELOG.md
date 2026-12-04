@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4 (preview) — 2026-12-04
+
+- **MCP server no longer flaps / shows "Error" in Cursor:** the in-process MCP server now binds a
+  fixed loopback port instead of a random one, so its URL stays stable across the extension's
+  re-activations and across windows. Cursor no longer receives the same server under two different
+  URLs (which it rendered as a connected → error red state); a second window/activation reuses the
+  running server instead of starting a competing one.
+
 ## 0.2.3 (preview) — 2026-12-04
 
 - **MCP connects on startup in Cursor:** the extension now activates on `onStartupFinished`, so its

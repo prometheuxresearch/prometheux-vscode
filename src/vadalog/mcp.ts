@@ -8,7 +8,6 @@
 // only the request and the generated program cross the wire.
 import * as http from "node:http";
 import { randomUUID } from "node:crypto";
-import type { AddressInfo } from "node:net";
 import * as vscode from "vscode";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -17,6 +16,11 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { formatRunResult, generateValidatedVadalog, type ProgramRunner, type ProgramValidator } from "./assistant";
 
 const SERVER_NAME = "prometheux-vadalog";
+// A FIXED loopback port keeps the MCP URL stable across re-activations and windows. With a random
+// port (listen(0)), every re-activation registers a different URL under the same server name, which
+// Cursor sees as a flapping server (connected → error → red). A stable URL avoids that. If the port
+// is already taken, another window/activation already serves this MCP here, so we reuse its URL.
+const MCP_PORT = 51734;
 
 /** Minimal shape of Cursor's own extension API (not in @types/vscode). */
 interface CursorMcpApi {
@@ -161,12 +165,16 @@ export async function registerVadalogMcp(
     req.on("end", () => void handle(req, res, raw));
   });
 
-  await new Promise<void>((resolve, reject) => {
-    httpServer.once("error", reject);
-    httpServer.listen(0, "127.0.0.1", resolve);
+  // Bind the fixed port. If it is already in use, another window/activation is already serving
+  // this MCP: reuse that URL and do not start — or later close — a server we do not own.
+  const owned = await new Promise<boolean>((resolve) => {
+    httpServer.once("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EADDRINUSE") console.warn(`Prometheux: MCP server error: ${String(error)}`);
+      resolve(false);
+    });
+    httpServer.listen(MCP_PORT, "127.0.0.1", () => resolve(true));
   });
-  const { port } = httpServer.address() as AddressInfo;
-  const url = `http://127.0.0.1:${port}/mcp`;
+  const url = `http://127.0.0.1:${MCP_PORT}/mcp`;
 
   try {
     // registerServer may return a Disposable, a Promise of one, or nothing. Only push a
@@ -181,10 +189,13 @@ export async function registerVadalogMcp(
     console.warn(`Prometheux: Cursor MCP registration failed: ${String(error)}`);
   }
 
-  context.subscriptions.push({
-    dispose: () => {
-      httpServer.close();
-      for (const transport of transports.values()) void transport.close();
-    },
-  });
+  // Only tear down the server if this instance actually owns it (bound the port).
+  if (owned) {
+    context.subscriptions.push({
+      dispose: () => {
+        httpServer.close();
+        for (const transport of transports.values()) void transport.close();
+      },
+    });
+  }
 }
