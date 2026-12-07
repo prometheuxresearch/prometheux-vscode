@@ -724,7 +724,7 @@
     "watch": "node scripts/build.mjs --watch",
     "typecheck": "tsc --noEmit -p .",
     "test": "npm run test:unit",
-    "sdk:update": "npm --prefix ../prometheux-chain-ts run build && rm -f vendor/*.tgz && npm pack ../prometheux-chain-ts --pack-destination vendor && npm install ./vendor/prometheux-chain-*.tgz",
+    "sdk:update": "npm --prefix ../prometheux-chain-ts run build && rm -f vendor/*.tgz && npm pack ../prometheux-chain-ts --pack-destination vendor && npm install ./vendor/pmtx-chain-*.tgz",
     "package": "npm run build -- --production && mkdir -p build && vsce package --no-dependencies -o build/",
     "publish:vscode": "vsce publish --no-dependencies",
     "publish:ovsx": "ovsx publish --no-dependencies",
@@ -735,7 +735,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "prometheux-chain": "file:vendor/prometheux-chain-0.1.0.tgz",
+    "@pmtx/chain": "file:vendor/pmtx-chain-0.2.0.tgz",
     "yaml": "^2.9.1",
     "zod": "^3.25.76"
   },

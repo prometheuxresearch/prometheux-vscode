@@ -1,4 +1,4 @@
-import type { Concept, Ontology } from "prometheux-chain";
+import type { Concept, Project as Ontology } from "@pmtx/chain";
 import * as vscode from "vscode";
 import { type ConceptStore, conceptUri } from "./concepts";
 import type { ConnectionManager } from "./connection";

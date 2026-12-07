@@ -118,7 +118,7 @@ The **Prometheux** view in the activity bar has two parts, one per way of workin
   extension adds nothing to VS Code's own Explorer.
 
 Download, update and apply run the [px CLI](https://github.com/prometheuxresearch/prometheux-cli)
-(`pipx install prometheux`) with the extension's connection; set `prometheux.pxPath` if `px` is
+(`pipx install prometheux`, version 0.5.0 or later) with the extension's connection; set `prometheux.pxPath` if `px` is
 not on your PATH. Everything else works without it.
 
 - **Syntax highlighting** for Vadalog (`.vada` / `.vadalog`), with semantic highlighting on.

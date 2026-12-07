@@ -1,4 +1,4 @@
-import type { RunMode } from "prometheux-chain";
+import type { RunMode } from "@pmtx/chain";
 import * as vscode from "vscode";
 import { type ConceptRef, parseUri, SCHEME } from "./concepts";
 import type { ComputeManager } from "./compute";

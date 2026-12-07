@@ -4,7 +4,7 @@ VS Code extension for Prometheux. Proprietary, © Prometheux Limited (see `LICEN
 
 ## Rules
 
-- Talk to the platform only through the `prometheux-chain` SDK (vendored in `vendor/`). If the SDK
+- Talk to the platform only through the `@pmtx/chain` SDK (vendored in `vendor/`). If the SDK
   lacks an endpoint, add it to `../prometheux-chain-ts` and run `npm run sdk:update`. The one
   exception is Palantir Foundry (`src/foundry/client.ts`), which is not our platform: it calls
   Foundry's execute-query API for the gateway's compute-module functions.

@@ -50,7 +50,7 @@ export class PlatformValidator implements vscode.Disposable {
     const result = await this.connections.requireClient().vadalog.validate(document.getText(), {
       conceptType,
       conceptName: concept?.conceptName,
-      ontologyId: concept?.ontologyId,
+      projectId: concept?.ontologyId,
     });
     if (result.valid) {
       this.diagnostics.delete(document.uri);

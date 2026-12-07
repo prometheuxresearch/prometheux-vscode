@@ -14,8 +14,8 @@ const record = (out) =>
   );
 
 if (args[0] === "plan" || args[0] === "apply") {
-  // `px plan|apply [--yes] <root> --ontology <id>`
-  const root = args.find((arg, index) => index > 0 && !arg.startsWith("-") && args[index - 1] !== "--ontology");
+  // `px plan|apply [--yes] <root> --project <id>`
+  const root = args.find((arg, index) => index > 0 && !arg.startsWith("-") && args[index - 1] !== "--project");
   record(root);
   const concept = path.join(root, "ontologies", "smoke-download", "concepts", "smoke.vadalog");
   const changed = fs.readFileSync(concept, "utf8") !== "smoke(1).\n";

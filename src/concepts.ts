@@ -1,4 +1,4 @@
-import type { Concept, ConceptType, Ontology } from "prometheux-chain";
+import type { Concept, ConceptType, Project as Ontology } from "@pmtx/chain";
 import * as vscode from "vscode";
 import { kindForSuffix, splitConceptFile, suffixFor } from "./conceptFormats";
 import type { ConnectionManager } from "./connection";
@@ -53,7 +53,7 @@ export class ConceptStore implements vscode.Disposable {
 
   listOntologies(): Promise<Ontology[]> {
     if (!this.ontologies || Date.now() - this.ontologies.at > CACHE_TTL_MS) {
-      const value = this.connections.requireClient().ontologies.list();
+      const value = this.connections.requireClient().projects.list();
       this.ontologies = { at: Date.now(), value };
       value.catch(() => {
         this.ontologies = undefined;

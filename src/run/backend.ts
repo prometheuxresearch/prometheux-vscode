@@ -1,7 +1,7 @@
 // What running local Vadalog files needs from a platform. The active account picks the
 // implementation: Prometheux (through the SDK) or Palantir Foundry (through the gateway's
 // compute-module functions). No `vscode` import: the unit tests bundle this file.
-import type { Compute, Prometheux } from "prometheux-chain";
+import type { Compute, Prometheux } from "@pmtx/chain";
 import type { Platform } from "../accounts/model";
 import { type Evaluation, FoundryClient, type FoundrySettings } from "../foundry/client";
 import type { ProgramAnalysis } from "./programPlan";
