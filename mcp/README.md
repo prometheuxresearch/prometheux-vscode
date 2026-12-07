@@ -69,29 +69,9 @@ env = { FOUNDRY_URL = "https://acme.palantirfoundry.com", FOUNDRY_TOKEN = "<toke
 
 Leave the `env` out entirely to get `generate_vadalog` only (no engine needed).
 
-## Run from source (until it is published to npm)
+## Requirements
 
-```bash
-git clone https://github.com/prometheuxresearch/prometheux-vscode.git
-cd prometheux-vscode && npm install
-cd mcp && node build.mjs          # builds dist/index.js
-```
-
-Then point your client at the built file instead of `npx`:
-
-```json
-{
-  "mcpServers": {
-    "prometheux-vadalog": {
-      "command": "node",
-      "args": ["/absolute/path/to/prometheux-vscode/mcp/dist/index.js"],
-      "env": { "FOUNDRY_URL": "…", "FOUNDRY_TOKEN": "…", "FOUNDRY_ONTOLOGY": "…" }
-    }
-  }
-}
-```
-
-Requires Node.js 18+. `stdout` is the MCP JSON-RPC channel; the server logs only to `stderr`.
+Node.js 18+ (for `npx`). `stdout` is the MCP JSON-RPC channel; the server logs only to `stderr`.
 
 ## License
 

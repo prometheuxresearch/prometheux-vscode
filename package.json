@@ -1,7 +1,7 @@
 {
   "name": "prometheux",
   "displayName": "Prometheux",
-  "description": "Build, run and explore Prometheux ontologies and Vadalog concepts from VS Code.",
+  "description": "Build, run and explore Prometheux ontologies and Vadalog concepts from VS Code, Cursor and VSCodium.",
   "version": "0.2.4",
   "preview": true,
   "publisher": "prometheux",

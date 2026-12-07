@@ -1,15 +1,19 @@
-# Prometheux for VS Code
+# Prometheux
+
+Vadalog language support and Prometheux platform access, in **VS Code, Cursor and VSCodium**.
 
 ## Install
 
 ### From a marketplace
 
 - **VS Code:** search **Prometheux** in the Extensions view (Marketplace id `prometheux.prometheux`).
-- **Cursor / other editors:** the extension is published on [Open VSX](https://open-vsx.org/extension/prometheux/prometheux).
+- **Cursor:** search **Prometheux** in the Extensions panel — it is in Cursor's gallery (sourced from
+  [Open VSX](https://open-vsx.org/extension/prometheux/prometheux)).
+- **VSCodium and other Open VSX editors:** install it from
+  [Open VSX](https://open-vsx.org/extension/prometheux/prometheux).
 
-Cursor uses its own extension gallery, which mirrors Open VSX on its own schedule, so a freshly
-published version may not show up in Cursor's search right away. Until it does, install it
-manually (see below).
+New versions reach Cursor's gallery a little after they are published; to get the very latest
+immediately, install the `.vsix` manually (below).
 
 ### Manually from a `.vsix` (Cursor and VS Code)
 
@@ -77,7 +81,7 @@ The **Prometheux** view in the activity bar has two parts, one per way of workin
   `prometheux:/<ontology>/<concept>.vada`; saving the editor saves the concept, and
   `Cmd/Ctrl+Shift+Enter` runs it, with live status and paged results in the
   **Prometheux → Results** panel. New, rename and delete work too. This is the web app's editing
-  loop, in VS Code.
+  loop, in your editor.
   Every concept type can be created and edited, each as a file in the same format `px pull`
   writes:
 
@@ -149,7 +153,7 @@ validation, notebooks and code lenses.
   default for new windows.
 - **Edit, test, delete** from the Accounts view.
 
-Tokens are kept in VS Code's secret storage (the OS keychain), never in settings; the account
+Tokens are kept in the editor's secret storage (the OS keychain), never in settings; the account
 list is in the extension's own storage. An account's token is only ever sent to that account's
 URL: changing the URL asks for the token again.
 
