@@ -46,7 +46,7 @@ Write [Vadalog](https://docs.prometheux.ai) with full language support and run i
 Prometheux engine inside **Palantir Foundry**. Browse and edit the ontologies and concepts on your
 Prometheux platform without leaving the editor.
 
-> **Preview.** Feedback and bug reports: [GitHub issues](https://github.com/prometheuxresearch/prometheux-vscode/issues).
+> Feedback and bug reports: [GitHub issues](https://github.com/prometheuxresearch/prometheux-vscode/issues).
 
 **Run Vadalog files, alone or several together.** Select files and folders in the Prometheux view
 and run them: a file that uses another's `@output` runs after it and reads the table it wrote;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5 — 2026-12-07
+
+- **Out of preview.**
+- Clarified that the extension runs in **VS Code, Cursor and VSCodium** (name, description and docs).
+- A standalone local MCP server (`@pmtx/vadalog-mcp`) is now available for MCP clients that are not
+  VS Code / Cursor — Claude Code, Codex, and others — with the same `generate_vadalog` /
+  `run_vadalog` tools over stdio. See [`mcp/`](mcp).
+
 ## 0.2.4 (preview) — 2026-12-04
 
 - **MCP server no longer flaps / shows "Error" in Cursor:** the in-process MCP server now binds a
