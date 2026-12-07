@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-const { accountFromForm, chooseActive, cloudUrlFromToken, detectedAccounts, dropDuplicates, migrateLegacy } = createRequire(import.meta.url)(
+const { accountContextValue, accountFromForm, chooseActive, cloudUrlFromToken, detectedAccounts, dropDuplicates, migrateLegacy } = createRequire(import.meta.url)(
   "../../out/unit/run.cjs",
 );
 
@@ -59,6 +59,12 @@ test("accounts are detected from the environment and px login", () => {
     ["env:foundry", "foundry", "https://f.example", "environment"],
   ]);
   assert.deepEqual(detectedAccounts({ FOUNDRY_URL: "https://f.example", FOUNDRY_TOKEN: "ft" }, undefined), []);
+});
+
+test("the Accounts view's menus: edit and delete an added account, sign out of px login, only use one from the environment", () => {
+  assert.equal(accountContextValue("stored", true), "account.stored.active");
+  assert.equal(accountContextValue("px-cli", false), "account.pxlogin.inactive");
+  assert.equal(accountContextValue("environment", false), "account.detected.inactive");
 });
 
 test("the active account: this workspace's choice, else the last choice, else the first added, else a detected one", () => {

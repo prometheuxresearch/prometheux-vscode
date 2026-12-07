@@ -1,7 +1,8 @@
+import { Prometheux } from "@pmtx/chain";
 import * as vscode from "vscode";
 import { AccountEditor } from "./accounts/accountEditor";
 import { AccountItem, AccountsView } from "./accounts/accountsView";
-import { AccountManager } from "./accounts/manager";
+import { AccountManager, pxCliConfigPath } from "./accounts/manager";
 import { describeAccount, PLATFORM_LABELS } from "./accounts/model";
 import { testAccount } from "./accounts/testAccount";
 import { ComputeManager } from "./compute";
@@ -19,7 +20,7 @@ import { Runner } from "./runner";
 import { type Backend, FoundryBackend, PrometheuxBackend } from "./run/backend";
 import { FilesRunner } from "./run/filesRunner";
 import { PlatformValidator } from "./validation";
-import { runViaEngineRest } from "./vadalog/assistant";
+import { type AssistantBackend, runViaEngineRest } from "./vadalog/assistant";
 import { registerVadalogCompletion } from "./vadalog/completion";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
@@ -172,6 +173,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         "Delete",
       );
       if (confirm === "Delete") await accounts.remove(account.id);
+    }),
+    command("prometheux.signOutPxLogin", async () => {
+      const account = accounts.all.find((entry) => entry.source === "px-cli");
+      if (!account) {
+        vscode.window.showInformationMessage("Not signed in with px login.");
+        return;
+      }
+      const revoke = "Sign Out and Revoke Token";
+      const choice = await vscode.window.showWarningMessage(
+        `Sign out of px login (${describeAccount(account)})?`,
+        {
+          modal: true,
+          detail:
+            `Deletes ${pxCliConfigPath()}, which signs the px CLI out too (same as px logout). ` +
+            `"Sign Out" leaves the token valid on the platform; "${revoke}" also revokes it, so anything else using it stops working.`,
+        },
+        "Sign Out",
+        revoke,
+      );
+      if (!choice) return;
+      if (choice === revoke && account.token) {
+        const token = account.token;
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Revoking the px login token…" }, () =>
+          new Prometheux({ token, baseUrl: account.url, maxRetries: 0 }).tokens.revokeCurrent(),
+        );
+      }
+      const active = await accounts.signOutPxLogin();
+      vscode.window.showInformationMessage(
+        `Signed out of px login${choice === revoke ? " and revoked its token" : ""}.${active ? ` Active account: ${active.account.name}.` : ""}`,
+      );
     }),
     command("prometheux.testAccount", async (item?: AccountItem) => {
       const account = item?.account ?? accounts.active?.account;
@@ -328,21 +359,33 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   // active account's engine (validation only — no execution, no writes; running a
   // program stays an explicit, user-confirmed action). Exposed to Copilot as a
   // language-model tool and to Cursor's agent as an in-process MCP server.
-  const validateForAssistant = async (program: string): Promise<string | undefined> => backend().validate(program);
-  // Running IS user-gated: each tool call is approved by the user (the agent
-  // equivalent of pressing Run), and it executes on the active account's engine.
-  const runForAssistant = async (program: string) => {
-    // Optional override: run on a raw engine REST endpoint that is not an account.
-    const endpoint = vscode.workspace.getConfiguration("prometheux").get<string>("assistant.runEndpoint")?.trim();
-    if (endpoint) return runViaEngineRest(endpoint, program);
-    const evaluation = await backend().run(program);
-    return {
-      resultSet: evaluation.resultSet as Record<string, unknown[][]> | undefined,
-      columnNames: evaluation.columnNames as Record<string, string[]> | undefined,
-    };
+  // Optional override: run on a raw engine REST endpoint that is not an account.
+  const runEndpoint = () => vscode.workspace.getConfiguration("prometheux").get<string>("assistant.runEndpoint")?.trim();
+  const accountLabel = () => {
+    const active = accounts.active?.account;
+    return active ? `${active.name} (${describeAccount(active)})` : "no account (none is active)";
   };
-  registerVadalogTool(context, validateForAssistant, runForAssistant);
-  void registerVadalogMcp(context, validateForAssistant, runForAssistant).catch((error) =>
+  const assistantBackend: AssistantBackend = {
+    validate: async (program) => backend().validate(program),
+    // Running IS user-gated: each tool call is approved by the user (the agent
+    // equivalent of pressing Run), and it executes on the active account's engine.
+    run: async (program) => {
+      const endpoint = runEndpoint();
+      if (endpoint) return runViaEngineRest(endpoint, program);
+      const evaluation = await backend().run(program);
+      return {
+        resultSet: evaluation.resultSet as Record<string, unknown[][]> | undefined,
+        columnNames: evaluation.columnNames as Record<string, string[]> | undefined,
+      };
+    },
+    runTarget: () => {
+      const endpoint = runEndpoint();
+      return endpoint ? `the engine at ${endpoint} (prometheux.assistant.runEndpoint)` : accountLabel();
+    },
+    validateTarget: accountLabel,
+  };
+  registerVadalogTool(context, assistantBackend);
+  void registerVadalogMcp(context, assistantBackend).catch((error) =>
     output.appendLine(`Vadalog MCP server not started: ${errorMessage(error)}`),
   );
   // In Cursor, ship a bundled rule so its agent reaches for the tool on its own.

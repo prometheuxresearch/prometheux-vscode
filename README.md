@@ -165,7 +165,9 @@ URL: changing the URL asks for the token again.
 Accounts are also **detected**: the `JARVISPY_URL` + `PMTX_TOKEN` environment variables,
 `~/.prometheux/config.json` from `px login` (`PROMETHEUX_HOME` is honoured), and
 `FOUNDRY_URL` + `FOUNDRY_TOKEN` + `FOUNDRY_ONTOLOGY`. They show up in the list and can be made
-active, but are edited where they come from.
+active, but are edited where they come from. The px login one has **Sign Out of px login**, which
+deletes that file (signing the px CLI out too, like `px logout`) and can also revoke its token;
+`px login` / `px logout` in a terminal update the list without a reload.
 
 On a Foundry account the Platform view is hidden (Foundry has no ontologies or concepts to
 browse) and the compute selector too; everything about local files works the same.
@@ -215,7 +217,8 @@ program are exchanged.
 - **VS Code (Copilot):** the agent can call the **Generate Vadalog** and **Run Vadalog**
   language-model tools (reference them with `#vadalog` / `#runVadalog`).
 - **Cursor:** an MCP server (`generate_vadalog`, `run_vadalog`) is registered automatically, with a
-  bundled rule so the agent reaches for it on its own — no setup.
+  bundled rule so the agent reaches for it on its own — no setup. Each window runs its own, on the
+  window's active account, and every answer names the account it ran on.
 - **Any other MCP client (Claude Code, Codex, …):** the same two tools ship as a standalone local
   MCP server in [`mcp/`](mcp) (stdio), configured with a few environment variables. See
   [`mcp/README.md`](mcp/README.md).

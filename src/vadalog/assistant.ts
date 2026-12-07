@@ -5,6 +5,9 @@
 // generated program cross the wire). Like src/foundry/client.ts it is its own
 // small client, not the prometheux-chain SDK.
 import * as vscode from "vscode";
+import type { RunResult } from "./toolText";
+
+export type { RunResult } from "./toolText";
 
 export interface VadalogGeneration {
   /** First fenced code block of the answer: a runnable Vadalog program (or undefined). */
@@ -54,13 +57,18 @@ export async function generateVadalog(
 /** Checks a program on the active account's engine; returns the error or undefined if valid. */
 export type ProgramValidator = (program: string) => Promise<string | undefined>;
 
-/** Output predicates and their rows from running a program on the account's engine. */
-export interface RunResult {
-  resultSet?: Record<string, unknown[][]>;
-  columnNames?: Record<string, string[]>;
-}
 /** Runs a program on the active account's engine (the same place the Run button uses). */
 export type ProgramRunner = (program: string) => Promise<RunResult>;
+
+/** What the Vadalog tools run and validate on, and how they name it to the agent. */
+export interface AssistantBackend {
+  validate?: ProgramValidator;
+  run?: ProgramRunner;
+  /** Where `run` sends a program, e.g. "Acme (Palantir Foundry · acme.example.com)". */
+  runTarget: () => string;
+  /** Where `validate` checks a program. */
+  validateTarget: () => string;
+}
 
 /**
  * Runs a program directly against a raw engine REST endpoint (the px engine's
@@ -88,24 +96,6 @@ export async function runViaEngineRest(
     resultSet: data.resultSet as Record<string, unknown[][]> | undefined,
     columnNames: data.columnNames as Record<string, string[]> | undefined,
   };
-}
-
-/** A compact, chat-friendly rendering of a run's output. */
-export function formatRunResult(result: RunResult, maxRows = 20): string {
-  const sets = result.resultSet ?? {};
-  const names = Object.keys(sets);
-  if (names.length === 0) return "The program ran but produced no output rows.";
-  const render = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value));
-  return names
-    .map((name) => {
-      const rows = sets[name] ?? [];
-      const columns = result.columnNames?.[name];
-      const header = columns?.length ? `${name}(${columns.join(", ")})` : name;
-      const shown = rows.slice(0, maxRows).map((row) => `  ${name}(${row.map(render).join(", ")})`);
-      const more = rows.length > maxRows ? [`  … and ${rows.length - maxRows} more row(s)`] : [];
-      return [`${header} — ${rows.length} row(s):`, ...shown, ...more].join("\n");
-    })
-    .join("\n\n");
 }
 
 export interface ValidatedGeneration extends VadalogGeneration {

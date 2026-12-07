@@ -2,7 +2,7 @@
   "name": "prometheux",
   "displayName": "Prometheux",
   "description": "Build, run and explore Prometheux ontologies and Vadalog concepts from VS Code, Cursor and VSCodium.",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "publisher": "prometheux",
   "author": "Prometheux Limited",
   "license": "SEE LICENSE IN LICENSE",
@@ -279,6 +279,12 @@
         "icon": "$(trash)"
       },
       {
+        "command": "prometheux.signOutPxLogin",
+        "title": "Sign Out of px login",
+        "category": "Prometheux",
+        "icon": "$(sign-out)"
+      },
+      {
         "command": "prometheux.runFiles",
         "title": "Run Vadalog",
         "category": "Prometheux",
@@ -415,6 +421,11 @@
           "group": "inline@4"
         },
         {
+          "command": "prometheux.signOutPxLogin",
+          "when": "view == prometheux.accounts && viewItem =~ /^account\\.pxlogin/",
+          "group": "inline@4"
+        },
+        {
           "command": "prometheux.useAccount",
           "when": "view == prometheux.accounts && viewItem =~ /^account\\..*\\.inactive$/",
           "group": "1_account@1"
@@ -432,6 +443,11 @@
         {
           "command": "prometheux.deleteAccount",
           "when": "view == prometheux.accounts && viewItem =~ /^account\\.stored/",
+          "group": "9_delete"
+        },
+        {
+          "command": "prometheux.signOutPxLogin",
+          "when": "view == prometheux.accounts && viewItem =~ /^account\\.pxlogin/",
           "group": "9_delete"
         },
         {
@@ -731,7 +747,7 @@
     "vscode:prepublish": "npm run build -- --production",
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -25,11 +25,18 @@ const SECRET_PREFIX = "prometheux.account.token:";
 const LEGACY_PROMETHEUX_SECRET = "prometheux.token:";
 const LEGACY_FOUNDRY_SECRET = "prometheux.foundry.token:";
 
-/** Reads `~/.prometheux/config.json`, the credential file `px login` writes. */
+function pxCliHome(): string {
+  return process.env.PROMETHEUX_HOME || path.join(os.homedir(), ".prometheux");
+}
+
+/** `~/.prometheux/config.json`, the credential file `px login` writes and `px logout` deletes. */
+export function pxCliConfigPath(): string {
+  return path.join(pxCliHome(), "config.json");
+}
+
 function readPxCliConfig(): { url: string; token: string } | undefined {
-  const home = process.env.PROMETHEUX_HOME || path.join(os.homedir(), ".prometheux");
   try {
-    const config = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8"));
+    const config = JSON.parse(fs.readFileSync(pxCliConfigPath(), "utf8"));
     if (typeof config?.token !== "string" || !config.token) return undefined;
     const url = typeof config.url === "string" && config.url ? config.url : "http://localhost:8000";
     return { url: normalizeUrl(url), token: config.token };
@@ -66,11 +73,19 @@ export class AccountManager implements vscode.Disposable {
     private readonly globalState: vscode.Memento,
     private readonly workspaceState: vscode.Memento,
   ) {
+    // `px login` / `px logout` in a terminal add or remove the px login account without a reload.
+    const pxConfig = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(pxCliHome()), "config.json"),
+    );
     this.disposables.push(
       this.changed,
       secrets.onDidChange((event) => {
         if (event.key.startsWith(SECRET_PREFIX)) void this.reload();
       }),
+      pxConfig,
+      pxConfig.onDidCreate(() => void this.reload()),
+      pxConfig.onDidChange(() => void this.reload()),
+      pxConfig.onDidDelete(() => void this.reload()),
     );
   }
 
@@ -134,6 +149,12 @@ export class AccountManager implements vscode.Disposable {
     if (this.globalState.get<string>(ACTIVE_KEY) === id) await this.globalState.update(ACTIVE_KEY, undefined);
     if (this.workspaceState.get<string>(ACTIVE_KEY) === id) await this.workspaceState.update(ACTIVE_KEY, undefined);
     await this.reload();
+  }
+
+  /** Deletes px login's credential file, as `px logout` does: for the px CLI too, not only here. */
+  async signOutPxLogin(): Promise<ActiveAccount | undefined> {
+    await fs.promises.rm(pxCliConfigPath(), { force: true });
+    return this.reload();
   }
 
   /** Makes an account active, in this workspace and as the default for new windows. */

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.6 — 2026-12-07
 
 - **Works with the platform's project API again.** The platform serves projects under
   `/api/v1/projects` and no longer answers `/api/v1/ontologies`, which 0.2.5 still called. The
@@ -12,6 +12,16 @@
   from `foundry generate-osdk`). Choosing one closes the bind and writes its `@schema`, and an
   action's `@output`; a blank predicate is named after the target. The `@bind osdk` snippet
   inserts the bind and opens the list.
+- **Cursor's agent runs on the window's own account.** In 0.2.4 every window shared the MCP server
+  of the first window opened (fixed port 51734), so `run_vadalog` and the validation in
+  `generate_vadalog` used that window's active account, whichever window the agent was in. Each
+  window now runs its own server on a port of its own (kept across reloads when free), registered
+  with a per-window secret that every request must carry, and unregistered when the window closes.
+- **Every Vadalog tool answer names its account:** "Ran on Acme (Palantir Foundry · …)", "Run
+  failed on …", "validated on …", in Cursor (MCP) and Copilot alike, so a wrong target is visible at once.
+- **Sign Out of px login:** the account detected from `px login` can be signed out of in the
+  Accounts view. It deletes `~/.prometheux/config.json` (as `px logout` does) and can also revoke the
+  token. `px login` / `px logout` in a terminal now update the list without a reload.
 
 ## 0.2.5 — 2026-12-07
 
