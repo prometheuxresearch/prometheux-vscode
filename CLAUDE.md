@@ -20,6 +20,12 @@ VS Code extension for Prometheux. Proprietary, © Prometheux Limited (see `LICEN
   client from the active account (`ConnectionManager` for Prometheux, the backend for Foundry).
 - `src/results/` is bundled into webviews: no `vscode` or Node imports there. Render values with
   `textContent`, never `innerHTML`.
+- `mcp/` is the standalone local MCP server (published to npm as `@pmtx/vadalog-mcp`), the same two
+  tools (`generate_vadalog`, `run_vadalog`) as the Cursor path but over stdio for any client. It is
+  `vscode`-free and reuses `src/foundry/client.ts`; keep its tool shapes in sync with
+  `src/vadalog/mcp.ts`. It is versioned separately (`mcp/package.json`): bump that version and push,
+  and `.github/workflows/mcp-publish.yml` publishes to npm (only when the version is new;
+  `NPM_TOKEN` secret). See the README's "Releasing the MCP server" section.
 - `src/programAssembly.ts` mirrors jarvispy's `VadalogConceptExecutor.execute_step_by_step`
   (app/executors/vadalog_executor.py), except that local Vadalog files take priority over stored
   platform results: upstream concepts are inlined (with helper renaming and leading-column arity
@@ -33,4 +39,5 @@ VS Code extension for Prometheux. Proprietary, © Prometheux Limited (see `LICEN
 npm run typecheck && npm test && npm run build
 npm run test:integration   # needs a backend: JARVISPY_URL / PMTX_TOKEN, default local devtoken
 npm run test:foundry       # after src/accounts, src/run or src/foundry changes; fake Foundry by default
+npx tsc --noEmit -p mcp && (cd mcp && node build.mjs)   # after mcp/ changes
 ```

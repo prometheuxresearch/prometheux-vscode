@@ -281,6 +281,26 @@ accounts / Foundry suite in a real VS Code and packages a `.vsix` on every push.
 `prometheux` publisher) and Open VSX (`OVSX_PAT` secret, `prometheux` namespace), and attaches
 the `.vsix` to a GitHub release.
 
+The extension is versioned independently from the standalone MCP server in `mcp/`.
+
+### Releasing the MCP server (`mcp/`, npm)
+
+The standalone MCP server is published to npm as [`@pmtx/vadalog-mcp`](https://www.npmjs.com/package/@pmtx/vadalog-mcp)
+(the `pmtx` npm org). To release a new version:
+
+1. Make your change in `mcp/` and bump `version` in `mcp/package.json` (e.g. `0.1.0` → `0.1.1`).
+2. `git commit` and `git push` to `main`.
+
+`.github/workflows/mcp-publish.yml` runs on every push that touches `mcp/**`, but **publishes only
+when that version is not already on npm** — so a push without a version bump is a no-op (it never
+fails on "already published"). It needs the `NPM_TOKEN` repository secret (an npm **automation**
+token with publish access to the `@pmtx` scope). You can also trigger it by hand from
+*Actions → Publish MCP → Run workflow*.
+
+To publish locally instead (needs `npm login` to the `pmtx` org): `cd mcp && npm publish --access public`
+— `prepublishOnly` rebuilds `dist/` first. Check it before pushing with
+`cd mcp && npm run typecheck && node build.mjs && npm publish --dry-run`.
+
 Layout:
 
 ```
