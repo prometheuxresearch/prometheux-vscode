@@ -1,0 +1,40 @@
+# Publishes the standalone MCP server (mcp/, @pmtx/vadalog-mcp) to npm — but ONLY when the version
+# in mcp/package.json is one npm does not already have. So: bump mcp/package.json's version and
+# push; a push that does not change the version is a no-op (npm rejects republishing a version).
+# Needs the NPM_TOKEN repository secret (an npm automation token with publish access to @pmtx).
+name: Publish MCP
+
+on:
+  push:
+    branches: ["main"]
+    paths: ["mcp/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: "https://registry.npmjs.org"
+      # Root install provides esbuild and the sources the MCP build bundles (../../src/foundry).
+      - run: npm ci
+      - name: Publish @pmtx/vadalog-mcp if the version is new
+        working-directory: mcp
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm — nothing to publish."
+            exit 0
+          fi
+          echo "Publishing $name@$version…"
+          npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
