@@ -125,6 +125,11 @@ not on your PATH. Everything else works without it.
 - **Code completion**: annotations, aggregations, built-in and namespaced functions, graph
   primitives (`#TC`, `#CC`, `#PR`, …) and the predicates defined in the open file, following the
   Prometheux Vadalog grammar reference.
+- **Foundry osdk binds**: in a workspace with a Foundry ontology (the `ontology-metadata.json`
+  that `foundry generate-osdk` writes under `osdk-output/`), the target of
+  `@bind("…", "osdk", "…", "")` completes with its object types and actions. Choosing one writes
+  the `@schema` with every column (and an action's `@output`); keep the columns the rules use.
+  `@bind osdk` inserts the bind and opens the list.
 - **Compute**: the status bar shows the compute pool machine your runs use. Click it for the
   machine list with live status, pick one, or start / stop machines from the list. Before a run,
   a stopped machine is offered to start. Hidden on platforms without compute pools (e.g. local

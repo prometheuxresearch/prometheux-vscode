@@ -53,6 +53,27 @@ write(
 write("ownership/controls.vada", 'own("c1", "c2", 0.6).\nown("c2", "c3", 0.4).\ncontrols(X, Y) <- own(X, Y, S), S > 0.5.\n@output("controls").\n');
 write("broken/no_output.vada", 'p(1).\nq(X) <- p(X).\n');
 write("syntax/missing_dot.vada", 'p(1)\nq(X) <- p(X).\n@output("q").\n');
+// The ontology osdk binds complete from, as `foundry generate-osdk` writes it.
+const string = { dataType: { type: "string" } };
+write(
+  "ontology/osdk-output/ontology/ontology-metadata.json",
+  JSON.stringify({
+    ontology: { rid: "ri.ontology.main.ontology.test" },
+    objectTypes: {
+      "com.example.lot": {
+        objectType: { apiName: "com.example.lot", primaryKey: "id", properties: { quantity: string, id: string } },
+      },
+    },
+    actionTypes: {
+      "com.example.close-lot": {
+        actionType: {
+          apiName: "com.example.close-lot",
+          parameters: { lot: { required: true, dataType: { type: "object", objectTypeApiName: "com.example.lot" } } },
+        },
+      },
+    },
+  }),
+);
 
 try {
   await runTests({

@@ -7,6 +7,11 @@
   extension now uses the `@pmtx/chain` SDK (0.2.0), which speaks the new API, and passes
   `--project` to `px plan` / `px apply`, so Apply and Show Local Changes need px 0.5.0 or later.
   Downloaded workspaces (`ontologies/<slug>/prometheux.yaml`) are unchanged.
+- **Completion for Foundry osdk binds:** the target of `@bind("…", "osdk", "…", "")` lists the
+  object types and actions of the workspace's Foundry ontology (`osdk-output/**/ontology-metadata.json`
+  from `foundry generate-osdk`). Choosing one closes the bind and writes its `@schema`, and an
+  action's `@output`; a blank predicate is named after the target. The `@bind osdk` snippet
+  inserts the bind and opens the list.
 
 ## 0.2.5 — 2026-12-07
 
