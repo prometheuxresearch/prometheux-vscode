@@ -207,6 +207,9 @@ program are exchanged.
   language-model tools (reference them with `#vadalog` / `#runVadalog`).
 - **Cursor:** an MCP server (`generate_vadalog`, `run_vadalog`) is registered automatically, with a
   bundled rule so the agent reaches for it on its own — no setup.
+- **Any other MCP client (Claude Code, Codex, …):** the same two tools ship as a standalone local
+  MCP server in [`mcp/`](mcp) (stdio), configured with a few environment variables. See
+  [`mcp/README.md`](mcp/README.md).
 - **Validated for you:** a generated program is validated on the active account's engine and the
   service self-corrects validation errors (validation only — no execution, no writes). **Running** a
   program executes on that engine and is always an explicit, approved action, like pressing ▶.
@@ -286,6 +289,7 @@ src/accounts/   accounts: model, storage (secrets in SecretStorage), Accounts vi
 src/foundry/    Palantir Foundry client (execute-query API for the gateway's functions)
 src/run/        running local files: platform backends, module planning (as the runProgramsPX Foundry function)
 src/vadalog/    Vadalog AI assistant: generate / run tools, Copilot and Cursor MCP integration
+mcp/            standalone local MCP server (stdio) for any client — Claude Code, Codex, Cursor, …
 syntaxes/       TextMate grammars for Vadalog highlighting
 test/           unit tests and the integration suite
 ```

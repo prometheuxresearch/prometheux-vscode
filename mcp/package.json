@@ -1,0 +1,37 @@
+{
+  "name": "@pmtx/vadalog-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server for Vadalog (Prometheux): generate and run Vadalog from any MCP client (Claude Code, Codex, Cursor, …).",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Prometheux Limited",
+  "homepage": "https://docs.prometheux.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/prometheuxresearch/prometheux-vscode",
+    "directory": "mcp"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "prometheux",
+    "vadalog",
+    "datalog"
+  ],
+  "bin": {
+    "prometheux-vadalog-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "start": "node dist/index.js",
+    "prepublishOnly": "node build.mjs"
+  }
+}
