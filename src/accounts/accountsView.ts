@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { AccountManager } from "./manager";
-import { type AccountEntry, describeAccount, PLATFORM_LABELS } from "./model";
+import { type AccountEntry, accountContextValue, describeAccount, PLATFORM_LABELS } from "./model";
 
 const SOURCE_NOTES: Record<AccountEntry["source"], string> = {
   stored: "",
@@ -25,8 +25,7 @@ export class AccountItem extends vscode.TreeItem {
         .filter(Boolean)
         .join("\n\n"),
     );
-    // account.<stored|detected>.<active|inactive>: menus offer Use / Edit / Delete accordingly.
-    this.contextValue = `account.${account.source === "stored" ? "stored" : "detected"}.${active ? "active" : "inactive"}`;
+    this.contextValue = accountContextValue(account.source, active);
     if (!active) this.command = { command: "prometheux.useAccount", title: "Use This Account", arguments: [this] };
   }
 }

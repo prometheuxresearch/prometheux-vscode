@@ -10,7 +10,8 @@
 // Cursor's own agent does not consume `vscode.lm` tools (it uses MCP instead);
 // this file is the VS Code / Copilot path.
 import * as vscode from "vscode";
-import { formatRunResult, generateValidatedVadalog, type ProgramRunner, type ProgramValidator } from "./assistant";
+import { type AssistantBackend, generateValidatedVadalog } from "./assistant";
+import { generationText, runFailedText, runText } from "./toolText";
 
 interface GenerateInput {
   query: string;
@@ -21,8 +22,12 @@ interface RunInput {
   program: string;
 }
 
+function textResult(text: string): vscode.LanguageModelToolResult {
+  return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(text)]);
+}
+
 class VadalogGenerateTool implements vscode.LanguageModelTool<GenerateInput> {
-  constructor(private readonly validate?: ProgramValidator) {}
+  constructor(private readonly backend: AssistantBackend) {}
 
   async invoke(
     options: vscode.LanguageModelToolInvocationOptions<GenerateInput>,
@@ -32,24 +37,13 @@ class VadalogGenerateTool implements vscode.LanguageModelTool<GenerateInput> {
     const controller = new AbortController();
     const sub = token.onCancellationRequested(() => controller.abort());
     try {
-      const { code, response, model, valid, validationError } = await generateValidatedVadalog(query, {
+      const target = this.backend.validateTarget();
+      const generation = await generateValidatedVadalog(query, {
         context,
         signal: controller.signal,
-        validate: this.validate,
+        validate: this.backend.validate,
       });
-      if (!code) {
-        return new vscode.LanguageModelToolResult([
-          new vscode.LanguageModelTextPart(response || "No Vadalog program was generated."),
-        ]);
-      }
-      const status =
-        valid === true
-          ? " — validated on your engine"
-          : valid === false
-            ? ` — did not pass validation: ${validationError ?? "unknown error"}`
-            : "";
-      const body = `Generated Vadalog${model ? ` (via ${model})` : ""}${status}:\n\n\`\`\`vadalog\n${code}\n\`\`\``;
-      return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(body)]);
+      return textResult(generationText(generation, target));
     } finally {
       sub.dispose();
     }
@@ -57,38 +51,32 @@ class VadalogGenerateTool implements vscode.LanguageModelTool<GenerateInput> {
 }
 
 class VadalogRunTool implements vscode.LanguageModelTool<RunInput> {
-  constructor(private readonly run?: ProgramRunner) {}
+  constructor(private readonly backend: AssistantBackend) {}
 
   async invoke(
     options: vscode.LanguageModelToolInvocationOptions<RunInput>,
     _token: vscode.CancellationToken,
   ): Promise<vscode.LanguageModelToolResult> {
-    if (!this.run) {
-      return new vscode.LanguageModelToolResult([
-        new vscode.LanguageModelTextPart("No account is connected. Add or switch to a Prometheux or Foundry account to run."),
-      ]);
+    const run = this.backend.run;
+    if (!run) {
+      return textResult("No account is connected. Add or switch to a Prometheux or Foundry account to run.");
     }
+    const target = this.backend.runTarget();
     try {
-      const result = await this.run(options.input.program);
-      return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(formatRunResult(result))]);
+      return textResult(runText(await run(options.input.program), target));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(`Run failed: ${message}`)]);
+      return textResult(runFailedText(error, target));
     }
   }
 }
 
 /** Registers the Vadalog Language Model Tools where the API exists (VS Code / Copilot). */
-export function registerVadalogTool(
-  context: vscode.ExtensionContext,
-  validate?: ProgramValidator,
-  run?: ProgramRunner,
-): void {
+export function registerVadalogTool(context: vscode.ExtensionContext, backend: AssistantBackend): void {
   // `vscode.lm.registerTool` exists in VS Code 1.95+. In editors without it
   // (e.g. Cursor, whose agent uses MCP), skip quietly.
   if (!vscode.lm?.registerTool) return;
   context.subscriptions.push(
-    vscode.lm.registerTool("prometheux_generateVadalog", new VadalogGenerateTool(validate)),
-    vscode.lm.registerTool("prometheux_runVadalog", new VadalogRunTool(run)),
+    vscode.lm.registerTool("prometheux_generateVadalog", new VadalogGenerateTool(backend)),
+    vscode.lm.registerTool("prometheux_runVadalog", new VadalogRunTool(backend)),
   );
 }

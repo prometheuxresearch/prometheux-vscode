@@ -1,5 +1,5 @@
 // Entry point for the unit-test bundle (out/unit/run.cjs); the extension imports the modules directly.
-export { accountFromForm, chooseActive, cloudUrlFromToken, detectedAccounts, dropDuplicates, migrateLegacy } from "../accounts/model";
+export { accountContextValue, accountFromForm, chooseActive, cloudUrlFromToken, detectedAccounts, dropDuplicates, migrateLegacy } from "../accounts/model";
 export { FoundryClient, FoundryError } from "../foundry/client";
 export { annotations, FoundryBackend } from "./backend";
 export { modelAnnotation, planPrograms, runPlan, UPSTREAM_HEADER } from "./programPlan";

@@ -2,6 +2,8 @@
 // runFoundryTest.mjs). The environment provides a Foundry account (FOUNDRY_URL / FOUNDRY_TOKEN /
 // FOUNDRY_ONTOLOGY), which starts as the active account.
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 const vscode = require("vscode");
 const Mocha = require("mocha");
 
@@ -267,6 +269,22 @@ function tests() {
     const nowhere = api.accounts.all.find((account) => account.name === "nowhere");
     await api.accounts.remove(nowhere.id);
     assert.ok(!api.accounts.all.some((account) => account.name === "nowhere"));
+    assert.strictEqual(api.accounts.active.account.platform, "foundry");
+  });
+
+  test("px login and px logout in a terminal show up without a reload; Sign Out deletes px login's file", async () => {
+    const config = path.join(process.env.PROMETHEUX_HOME, "config.json");
+    const pxLogin = () => api.accounts.all.find((account) => account.source === "px-cli");
+    const login = () => fs.writeFileSync(config, JSON.stringify({ url: "http://127.0.0.1:9", token: "px-token" }));
+    login();
+    await waitFor(pxLogin, "the px login account");
+    fs.rmSync(config);
+    await waitFor(() => !pxLogin(), "the px login account to go");
+    login();
+    await waitFor(pxLogin, "the px login account again");
+    await api.accounts.signOutPxLogin();
+    assert.ok(!fs.existsSync(config));
+    assert.strictEqual(pxLogin(), undefined);
     assert.strictEqual(api.accounts.active.account.platform, "foundry");
   });
 }

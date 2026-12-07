@@ -232,6 +232,16 @@ export function dropDuplicates(accounts: Account[]): { keep: Account[]; dropped:
   return { keep, dropped };
 }
 
+/**
+ * The Accounts view's `contextValue`, `account.<kind>.<active|inactive>`, which decides the menu:
+ * added accounts can be edited and deleted, the px login one signed out of, the environment's
+ * only used and tested.
+ */
+export function accountContextValue(source: AccountSource, active: boolean): string {
+  const kinds: Record<AccountSource, string> = { stored: "stored", "px-cli": "pxlogin", environment: "detected" };
+  return `account.${kinds[source]}.${active ? "active" : "inactive"}`;
+}
+
 /** "staging · Prometheux · api.prometheux.ai" */
 export function describeAccount(account: Account): string {
   let host = account.url;
