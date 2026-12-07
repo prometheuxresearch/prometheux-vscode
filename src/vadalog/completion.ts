@@ -4,6 +4,7 @@
 // grammar when the reference changes. Predicate suggestions are read from the
 // open document, so they always match what the user is writing.
 import * as vscode from "vscode";
+import { osdkBindSlot } from "./osdkBinds";
 
 /** One completion entry: `label` is matched/shown, `insert` is the snippet body. */
 interface Entry {
@@ -11,12 +12,20 @@ interface Entry {
   /** Snippet inserted (without the leading `@` or `#`, which the context adds). */
   insert: string;
   detail: string;
+  /** Open the suggestions again once inserted, for a snippet that ends in a completable slot. */
+  suggest?: boolean;
 }
 
 /** Annotations, offered after `@`. The `@` is added by the caller via the range. */
 const ANNOTATIONS: Entry[] = [
   { label: "@output", insert: 'output("$1").', detail: "stream a predicate's results" },
   { label: "@bind", insert: 'bind("$1","$2","$3","$4").', detail: "bind a predicate to a data source (read/write)" },
+  {
+    label: "@bind osdk",
+    insert: 'bind("", "osdk", "{{ONTOLOGY}}", "$0").',
+    detail: "read a Foundry object type or call an action; lists the workspace ontology's names",
+    suggest: true,
+  },
   { label: "@qbind", insert: 'qbind("$1","$2","$3","$4").', detail: "bind with a custom SQL/Cypher query" },
   { label: "@post", insert: 'post("$1","$2").', detail: "post-processing: orderby, limit, max, min, argmax, argmin, unique, certain" },
   { label: "@param", insert: 'param("$1", $2).', detail: "declare a parameter" },
@@ -101,6 +110,7 @@ function item(entry: Entry, kind: vscode.CompletionItemKind, range?: vscode.Rang
   completion.insertText = new vscode.SnippetString(entry.insert);
   completion.detail = entry.detail;
   if (range) completion.range = range;
+  if (entry.suggest) completion.command = { command: "editor.action.triggerSuggest", title: "Suggest" };
   return completion;
 }
 
@@ -126,6 +136,9 @@ const completionProvider: vscode.CompletionItemProvider = {
       const range = new vscode.Range(position.translate(0, -annotation[0].length), position);
       return ANNOTATIONS.map((entry) => item(entry, vscode.CompletionItemKind.Keyword, range));
     }
+
+    // In the target of an osdk bind: the ontology's names, from osdkCompletion.
+    if (osdkBindSlot(prefix)) return undefined;
 
     // After `#`: graph primitives, skolem and booleans, replacing the `#word`.
     const hash = prefix.match(/#\w*$/);

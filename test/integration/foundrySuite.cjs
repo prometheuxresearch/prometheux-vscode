@@ -197,6 +197,50 @@ function tests() {
     assert.strictEqual(menus["explorer/context"], undefined);
   });
 
+  // ── osdk bind completion ──────────────────────────────────────────────────
+
+  const complete = async (text, character) => {
+    const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: text });
+    const position = new vscode.Position(0, character ?? text.length);
+    const list = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", document.uri, position);
+    return { document, items: list.items };
+  };
+  const accept = async (document, item) => {
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, item.range, item.insertText);
+    for (const extra of item.additionalTextEdits ?? []) edit.replace(document.uri, extra.range, extra.newText);
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    return document.getText();
+  };
+
+  test("an osdk bind's target completes from the workspace ontology, with its @schema", async () => {
+    const text = '@bind("held", "osdk", "{{ONTOLOGY}}", "")';
+    const { document, items } = await complete(text, text.length - 2);
+    assert.ok(!items.some((item) => item.label === "msum"), "no functions inside the bind");
+    const lot = items.find((item) => item.filterText === "com.example.lot");
+    assert.ok(lot, `offered: ${items.map((item) => item.filterText).join(", ")}`);
+    assert.strictEqual(
+      await accept(document, lot),
+      '@bind("held", "osdk", "{{ONTOLOGY}}", "com.example.lot").\n@schema("held", "[\'id\',\'quantity\']").',
+    );
+  });
+
+  test("@bind osdk binds an action: its @output, a predicate named after it and its parameters", async () => {
+    const snippet = (await complete("@b")).items.find((item) => item.label === "@bind osdk");
+    assert.strictEqual(snippet?.command?.command, "editor.action.triggerSuggest");
+    const text = '@bind("", "osdk", "{{ONTOLOGY}}", "").';
+    const { document, items } = await complete(text, text.length - 3);
+    const close = items.find((item) => item.filterText === "com.example.close-lot");
+    assert.strictEqual(
+      await accept(document, close),
+      [
+        '@output("closeLot").',
+        '@bind("closeLot", "osdk", "{{ONTOLOGY}}", "com.example.close-lot").',
+        '@schema("closeLot", "[\'lot\']").',
+      ].join("\n"),
+    );
+  });
+
   // ── Switching to a Prometheux account ─────────────────────────────────────
 
   test("switching to a Prometheux account sends the same Run there instead", async () => {

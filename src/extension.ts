@@ -23,6 +23,7 @@ import { runViaEngineRest } from "./vadalog/assistant";
 import { registerVadalogCompletion } from "./vadalog/completion";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
+import { registerOsdkBindCompletion } from "./vadalog/osdkCompletion";
 import { registerVadalogTool } from "./vadalog/tool";
 
 const CONCEPT_NAME = /^[a-z][A-Za-z0-9_]*$/;
@@ -348,6 +349,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   registerCursorRules(context);
 
   registerVadalogCompletion(context);
+  registerOsdkBindCompletion(context);
 
   await accounts.reload();
   await connections.reload();
