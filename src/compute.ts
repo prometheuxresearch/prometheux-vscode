@@ -1,4 +1,4 @@
-import type { Compute, Prometheux } from "prometheux-chain";
+import type { Compute, Prometheux } from "@pmtx/chain";
 import * as vscode from "vscode";
 import type { ConnectionManager } from "./connection";
 

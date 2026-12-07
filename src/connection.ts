@@ -1,4 +1,4 @@
-import { Prometheux } from "prometheux-chain";
+import { Prometheux } from "@pmtx/chain";
 import * as vscode from "vscode";
 import type { AccountManager } from "./accounts/manager";
 import type { AccountSource } from "./accounts/model";

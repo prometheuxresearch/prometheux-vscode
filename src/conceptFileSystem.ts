@@ -1,4 +1,4 @@
-import { type Concept, type JsonObject, type JsonValue, NotFoundError } from "prometheux-chain";
+import { type Concept, type JsonObject, type JsonValue, NotFoundError } from "@pmtx/chain";
 import * as vscode from "vscode";
 import { conceptToFile, fileToConcept } from "./conceptFormats";
 import { type ConceptStore, conceptUri, parseUri, SCHEME, typeForExtension } from "./concepts";

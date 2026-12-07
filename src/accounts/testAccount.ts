@@ -1,4 +1,4 @@
-import { Prometheux } from "prometheux-chain";
+import { Prometheux } from "@pmtx/chain";
 import { FoundryClient } from "../foundry/client";
 import type { Account } from "./model";
 
@@ -8,8 +8,8 @@ const PROBE_PROGRAM = 'probe(1).\nprobeOut(X) <- probe(X).\n@output("probeOut").
 /** Checks that an account's URL and token work. Resolves with a short description, rejects otherwise. */
 export async function testAccount(account: Account, token: string): Promise<string> {
   if (account.platform === "prometheux") {
-    const ontologies = await new Prometheux({ token, baseUrl: account.url, maxRetries: 0 }).ontologies.list();
-    return `Connected: ${ontologies.length} ontolog${ontologies.length === 1 ? "y" : "ies"} visible.`;
+    const projects = await new Prometheux({ token, baseUrl: account.url, maxRetries: 0 }).projects.list();
+    return `Connected: ${projects.length} project${projects.length === 1 ? "" : "s"} visible.`;
   }
   const problem = await new FoundryClient({
     url: account.url,

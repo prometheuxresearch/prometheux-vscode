@@ -58,7 +58,13 @@ try {
   await runTests({
     extensionDevelopmentPath: root,
     extensionTestsPath: join(root, "test/integration/foundrySuite.cjs"),
-    launchArgs: ["--disable-extensions", "--disable-workspace-trust", workspace],
+    // A fresh profile per run, at a path short enough for VS Code's socket (104 bytes on macOS).
+    launchArgs: [
+      "--disable-extensions",
+      "--disable-workspace-trust",
+      `--user-data-dir=${mkdtempSync(join(tmpdir(), "px-vsc-"))}`,
+      workspace,
+    ],
   });
 } catch {
   console.error("FAIL: Foundry integration tests failed");

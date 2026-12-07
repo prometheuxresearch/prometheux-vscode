@@ -211,7 +211,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       if (!name) return;
       const description = await vscode.window.showInputBox({ title: "New ontology", prompt: "Description (optional)" });
       if (description === undefined) return;
-      await client.ontologies.save({ name, description });
+      await client.projects.save({ name, description });
       explorer.refresh();
     }),
 

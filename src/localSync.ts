@@ -48,7 +48,7 @@ export class LocalSync implements vscode.Disposable {
     const connection = this.connections.connection;
     if (!connection) throw new Error("Not connected to Prometheux. Run 'Prometheux: Sign In' first.");
     const root = this.root(ontology);
-    return runPx([...args, root, "--ontology", ontology.id], { cwd: root, connection, output: this.output });
+    return runPx([...args, root, "--project", ontology.id], { cwd: root, connection, output: this.output });
   }
 
   async plan(ontology: LocalOntology): Promise<Plan> {

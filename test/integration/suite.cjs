@@ -2,7 +2,7 @@
 const assert = require("node:assert");
 const vscode = require("vscode");
 const Mocha = require("mocha");
-const { Prometheux } = require("prometheux-chain");
+const { Prometheux } = require("@pmtx/chain");
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -28,11 +28,11 @@ function tests() {
   suiteSetup(async () => {
     const extension = vscode.extensions.getExtension("prometheux.prometheux");
     api = await extension.activate();
-    ontologyId = await px.ontologies.save({ name: `vscode-smoke-${Date.now()}`, description: "temporary" });
+    ontologyId = await px.projects.save({ name: `vscode-smoke-${Date.now()}`, description: "temporary" });
   });
 
   suiteTeardown(async () => {
-    if (ontologyId) await px.ontologies.delete(ontologyId);
+    if (ontologyId) await px.projects.delete(ontologyId);
   });
 
   test("lists ontologies as folders", async () => {
@@ -238,7 +238,7 @@ function tests() {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
-      assert.deepStrictEqual(calls.at(-1).args, ["apply", "--yes", workspaceRoot().fsPath, "--ontology", ontologyId]);
+      assert.deepStrictEqual(calls.at(-1).args, ["apply", "--yes", workspaceRoot().fsPath, "--project", ontologyId]);
       assert.strictEqual(calls.at(-1).url, process.env.JARVISPY_URL);
     }
   });

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Works with the platform's project API again.** The platform serves projects under
+  `/api/v1/projects` and no longer answers `/api/v1/ontologies`, which 0.2.5 still called. The
+  extension now uses the `@pmtx/chain` SDK (0.2.0), which speaks the new API, and passes
+  `--project` to `px plan` / `px apply`, so Apply and Show Local Changes need px 0.5.0 or later.
+  Downloaded workspaces (`ontologies/<slug>/prometheux.yaml`) are unchanged.
+
 ## 0.2.5 — 2026-12-07
 
 - **Out of preview.**
