@@ -25,7 +25,8 @@ test("a syntax error is an error at vlite's line and column", withVlite, async (
   const [f, ...rest] = await checkProgram(BIN, "a(1).\nb(X) <- a(X\n");
   assert.equal(rest.length, 0);
   assert.equal(f.severity, "error");
-  assert.equal(f.line, 3);
+  // Right after `a(X`, where the ')' is missing, not at the start of the next line.
+  assert.deepEqual([f.line, f.col], [2, 12]);
   assert.match(f.message, /expected/);
 });
 
@@ -56,6 +57,7 @@ test("engine-only parts are info and the rest is still checked", withVlite, asyn
   const single = findings.find((f) => /W appears only once/.test(f.message));
   assert.equal(single?.severity, "warning");
   assert.equal(single?.line, 3);
+  assert.equal(single?.col, 28, "points at W, not the whole rule");
   assert.ok(!findings.some((f) => /@model/.test(f.message)), "descriptive annotations are not reported");
 });
 
@@ -64,6 +66,15 @@ test("an unknown function is reported and stops the deeper check", withVlite, as
   assert.equal(findings.length, 1);
   assert.equal(findings[0].unknownFunction, "as_date");
   assert.equal(findings[0].line, 1);
+});
+
+test("a variable warning points at the variable, also on a later line of the rule", withVlite, async () => {
+  const text = "a(1).\nr(X, Y) <- a(X),\n    Total = 1.\n";
+  const findings = await checkProgram(BIN, text);
+  const unbound = findings.find((f) => /Y in the head of r/.test(f.message));
+  assert.deepEqual([unbound?.line, unbound?.col], [2, 6]);
+  const single = findings.find((f) => /Total appears only once/.test(f.message));
+  assert.deepEqual([single?.line, single?.col], [3, 5]);
 });
 
 test("runtime parameters without @param are not errors", withVlite, async () => {

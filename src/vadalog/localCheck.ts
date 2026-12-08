@@ -94,12 +94,29 @@ function locate(text: string, name: string): { line: number; col: number } {
   return { line, col: offset - before.lastIndexOf("\n") };
 }
 
+/** The first `name` as a whole word from the start of `line` (1-based) on, within the next lines of its rule. */
+function locateVariable(text: string, line: number, name: string): { line: number; col: number } | undefined {
+  const lines = text.split("\n");
+  for (let l = line - 1; l < Math.min(lines.length, line + 20); l++) {
+    const match = new RegExp(`(^|[^A-Za-z0-9_$])(${name})(?![A-Za-z0-9_])`).exec(lines[l]);
+    if (match) return { line: l + 1, col: match.index + match[1].length + 1 };
+  }
+  return undefined;
+}
+
 /** A vlite warning string ("line 3: ..." or "p has no facts ...") as a finding. */
 function warningFinding(text: string, warning: string): Finding | undefined {
   // Descriptive engine annotations (@model, @schema...) are fine; not worth a squiggle.
   if (/is ignored by vadalog-lite$/.test(warning)) return undefined;
   const lined = /^line (\d+): (.*)$/s.exec(warning);
-  if (lined) return { line: Number(lined[1]), col: 0, severity: "warning", message: lined[2] };
+  if (lined) {
+    const line = Number(lined[1]);
+    const message = lined[2];
+    // "variable B appears only once...", "Y in the head of r is not bound...": point at the variable.
+    const variable = /^variable ([A-Z_][A-Za-z0-9_]*)\b|^([A-Z][A-Za-z0-9_]*) in the head of /.exec(message);
+    const at = variable ? locateVariable(text, line, variable[1] ?? variable[2]) : undefined;
+    return { ...(at ?? { line, col: 0 }), severity: "warning", message };
+  }
   const named = /^(?:predicate )?([a-z][A-Za-z0-9_]*) (?:has|is used|has the same name)/.exec(warning);
   const at = named ? locate(text, named[1]) : { line: 1, col: 0 };
   return { ...at, severity: "warning", message: warning };
