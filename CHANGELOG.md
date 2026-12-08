@@ -9,6 +9,10 @@
   doesn't have show as information; an unknown function is a warning. Settings:
   `prometheux.localCheck.enabled`, `prometheux.localCheck.vlitePath`. Needs `vlite` on PATH for
   now (bundling it in the extension comes next).
+- **Go to Definition for predicates** (F12, Cmd/Ctrl+click, Peek): jumps to the rules, facts and
+  `@bind` that define the predicate under the cursor, in the open file first and otherwise in the
+  workspace's other `.vada` / `.vadalog` files. A tolerant scan, so it works while the file is
+  half typed.
 
 ## 0.2.6 — 2026-12-07
 

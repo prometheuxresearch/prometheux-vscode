@@ -39,5 +39,6 @@ VS Code extension for Prometheux. Proprietary, © Prometheux Limited (see `LICEN
 npm run typecheck && npm test && npm run build
 npm run test:integration   # needs a backend: JARVISPY_URL / PMTX_TOKEN, default local devtoken
 npm run test:foundry       # after src/accounts, src/run or src/foundry changes; fake Foundry by default
+npm run test:language      # after src/vadalog language changes (definitions, local check); needs vlite on PATH
 npx tsc --noEmit -p mcp && (cd mcp && node build.mjs)   # after mcp/ changes
 ```

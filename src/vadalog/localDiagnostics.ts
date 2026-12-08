@@ -6,6 +6,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { isDialectFunction } from "./completion";
 import { checkProgram, type Finding, VliteUnavailable } from "./localCheck";
+import type { WorkspaceIndex } from "./workspaceIndex";
 
 const LANGUAGE_ID = "vadalog";
 const DELAY_MS = 250;
@@ -62,12 +63,15 @@ export class LocalVadalogCheck implements vscode.Disposable {
   constructor(
     private readonly extensionPath: string,
     private readonly output: vscode.OutputChannel,
+    private readonly index: WorkspaceIndex,
   ) {
     this.subscriptions = [
       this.diagnostics,
       vscode.workspace.onDidOpenTextDocument((document) => this.schedule(document, 0)),
       vscode.workspace.onDidChangeTextDocument((event) => this.schedule(event.document, DELAY_MS)),
       vscode.workspace.onDidCloseTextDocument((document) => this.forget(document)),
+      // Another file may now define (or no longer define) a predicate this one uses.
+      index.onDidChange(() => this.checkOpenDocuments(DELAY_MS)),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (!event.affectsConfiguration("prometheux.localCheck")) return;
         this.unavailable = false;
@@ -82,8 +86,8 @@ export class LocalVadalogCheck implements vscode.Disposable {
     return settings().get<boolean>("enabled", true) && !this.unavailable;
   }
 
-  private checkOpenDocuments(): void {
-    for (const document of vscode.workspace.textDocuments) this.schedule(document, 0);
+  private checkOpenDocuments(delay = 0): void {
+    for (const document of vscode.workspace.textDocuments) this.schedule(document, delay);
   }
 
   private schedule(document: vscode.TextDocument, delay: number): void {
@@ -111,7 +115,13 @@ export class LocalVadalogCheck implements vscode.Disposable {
   private async check(document: vscode.TextDocument, signal: AbortSignal): Promise<void> {
     const version = document.version;
     try {
-      const findings = await checkProgram(vliteBinary(this.extensionPath), document.getText(), signal);
+      let findings = await checkProgram(vliteBinary(this.extensionPath), document.getText(), signal);
+      // Checked one file at a time: a predicate another file defines is not empty.
+      const empty = findings.flatMap((f) => (f.emptyPredicate ? [f.emptyPredicate] : []));
+      if (empty.length) {
+        const elsewhere = await this.index.definedElsewhere(empty, document.uri);
+        findings = findings.filter((f) => !f.emptyPredicate || !elsewhere.has(f.emptyPredicate));
+      }
       if (signal.aborted || document.isClosed || document.version !== version) return;
       this.diagnostics.set(document.uri, findings.map((f) => diagnostic(f, document)));
     } catch (error) {

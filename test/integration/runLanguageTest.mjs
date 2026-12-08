@@ -1,0 +1,55 @@
+// Runs the Vadalog language features (go to definition, the local vlite check) in a real VS Code,
+// without any account. The local check needs vlite on PATH or VLITE_BIN.
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { runTests } from "@vscode/test-electron";
+
+const root = resolve(import.meta.dirname, "../..");
+process.env.PROMETHEUX_HOME = mkdtempSync(join(tmpdir(), "px-home-"));
+delete process.env.JARVISPY_URL;
+delete process.env.PMTX_TOKEN;
+
+const workspace = mkdtempSync(join(tmpdir(), "px-lang-ws-"));
+mkdirSync(join(workspace, "concepts"));
+writeFileSync(
+  join(workspace, "main.vada"),
+  [
+    '@bind("edge", "csv", "disk", "edges.csv").',
+    "reach(X, Y) <- edge(X, Y).",
+    "reach(X, Z) <- reach(X, Y), edge(Y, Z).",
+    "big(X) <- reach(X, _), high_value(X), D = math:abs(X).",
+    '@output("reach").',
+    "",
+  ].join("\n"),
+);
+writeFileSync(join(workspace, "concepts", "high_value.vada"), "% upstream concept\nhigh_value(X) <- account(X, B), B > 1000.\n");
+writeFileSync(join(workspace, "good.vada"), 'e(1, 2).\nreach(X, Y) :- e(X, Y).\n@output("reach").\n');
+writeFileSync(
+  join(workspace, "bad.vada"),
+  [
+    '@bind("pos", "iceberg", "cat.ns", "positions").',
+    "r(X, Y) <- pos(X, Y).",
+    "r(X) <- pos(X, _).",
+    '@output("r").',
+    "",
+  ].join("\n"),
+);
+// Uses high_value from concepts/ and an undefined predicate.
+writeFileSync(join(workspace, "uses_other.vada"), 'vip(X) <- high_value(X), missing(X).\n@output("vip").\n');
+
+try {
+  await runTests({
+    extensionDevelopmentPath: root,
+    extensionTestsPath: join(root, "test/integration/languageSuite.cjs"),
+    launchArgs: [
+      "--disable-extensions",
+      "--disable-workspace-trust",
+      `--user-data-dir=${mkdtempSync(join(tmpdir(), "px-vsc-"))}`,
+      workspace,
+    ],
+  });
+} catch {
+  console.error("FAIL: language integration tests failed");
+  process.exitCode = 1;
+}

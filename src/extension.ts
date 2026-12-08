@@ -23,6 +23,8 @@ import { PlatformValidator } from "./validation";
 import { type AssistantBackend, runViaEngineRest } from "./vadalog/assistant";
 import { registerVadalogCompletion } from "./vadalog/completion";
 import { LocalVadalogCheck } from "./vadalog/localDiagnostics";
+import { VadalogDefinitionProvider } from "./vadalog/definitions";
+import { WorkspaceIndex } from "./vadalog/workspaceIndex";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
 import { registerOsdkBindCompletion } from "./vadalog/osdkCompletion";
@@ -394,7 +396,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
   registerVadalogCompletion(context);
   registerOsdkBindCompletion(context);
-  context.subscriptions.push(new LocalVadalogCheck(context.extensionPath, output));
+  const vadalogIndex = new WorkspaceIndex();
+  context.subscriptions.push(
+    vadalogIndex,
+    new LocalVadalogCheck(context.extensionPath, output, vadalogIndex),
+    new VadalogDefinitionProvider(vadalogIndex),
+  );
 
   await accounts.reload();
   await connections.reload();

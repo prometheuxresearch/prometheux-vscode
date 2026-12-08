@@ -20,6 +20,8 @@ export interface Finding {
   message: string;
   /** Set when vlite doesn't know a function: the editor decides whether it is an engine function. */
   unknownFunction?: string;
+  /** Set on "p has no facts and no rules": the editor drops it when another file defines p. */
+  emptyPredicate?: string;
 }
 
 interface VliteError {
@@ -119,7 +121,8 @@ function warningFinding(text: string, warning: string): Finding | undefined {
   }
   const named = /^(?:predicate )?([a-z][A-Za-z0-9_]*) (?:has|is used|has the same name)/.exec(warning);
   const at = named ? locate(text, named[1]) : { line: 1, col: 0 };
-  return { ...at, severity: "warning", message: warning };
+  const empty = /^([a-z][A-Za-z0-9_]*) has no facts and no rules/.exec(warning)?.[1];
+  return { ...at, severity: "warning", message: warning, ...(empty ? { emptyPredicate: empty } : {}) };
 }
 
 /** `${name}` placeholders without an @param default: given at run time, so the check gets a stand-in. */
