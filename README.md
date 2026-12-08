@@ -134,6 +134,13 @@ not on your PATH. Everything else works without it.
   machine list with live status, pick one, or start / stop machines from the list. Before a run,
   a stopped machine is offered to start. Hidden on platforms without compute pools (e.g. local
   development).
+- **Checked while you type**, locally and without an account, by
+  [vadalog-lite](https://github.com/prometheuxresearch/vadalog-lite) (`vlite`): syntax errors,
+  predicates used with different arities, unbound head variables, variables used once,
+  predicates that are always empty. It reads no data. What only the engine runs (connectors such
+  as `@qbind` or a database `@bind`, SQL and Cypher rule bodies, functions like `as_date`) is shown
+  as information, not as an error. Needs `vlite` 0.1 with `vlite parse`: on your PATH or set
+  `prometheux.localCheck.vlitePath`; without it the local check stays off.
 - **Validation on save** by the platform's own validator.
 
 ## Accounts
@@ -237,7 +244,8 @@ program are exchanged.
 | `prometheux.results.maxRows` | `1000` | Rows rendered per table for evaluated programs. |
 | `prometheux.results.reveal` | `true` | Reveal the Results panel when a run starts. |
 | `prometheux.validateOnSave` | `true` | Validate on the platform when saving. |
-| `prometheux.languageServer.diagnostics` | `false` | Show the local language server's diagnostics (see below). |
+| `prometheux.localCheck.enabled` | `true` | Check Vadalog while you type with vadalog-lite. |
+| `prometheux.localCheck.vlitePath` | *(empty)* | The `vlite` binary; empty = the one shipped with the extension, else `vlite` on PATH. |
 | `prometheux.pxPath` | `px` | The px CLI, for downloading ontologies. |
 | `prometheux.run.maxParallel` | `4` | Most files running at once on a Foundry account (Prometheux runs them one at a time). |
 | `prometheux.assistant.url` | `https://vadalog.onpx.ai` | The Vadalog AI service the assistant calls. |

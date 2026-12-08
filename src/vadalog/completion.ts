@@ -162,6 +162,13 @@ const completionProvider: vscode.CompletionItemProvider = {
   },
 };
 
+/** Whether `name` is a function of the Prometheux dialect (bare or `namespace:function`). */
+export function isDialectFunction(name: string): boolean {
+  const [ns, fn] = name.includes(":") ? name.split(":", 2) : [undefined, name];
+  if (ns) return NAMESPACES[ns]?.includes(fn) ?? false;
+  return FUNCTIONS.some((entry) => entry.label === name);
+}
+
 /** Register Vadalog completion for `.vada` / `.vadalog` documents. */
 export function registerVadalogCompletion(context: vscode.ExtensionContext): void {
   context.subscriptions.push(

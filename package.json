@@ -595,6 +595,16 @@
           "default": true,
           "description": "Validate Vadalog files and concepts on the platform when they are saved."
         },
+        "prometheux.localCheck.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check Vadalog while you type with vadalog-lite (syntax, arity, unbound variables), locally and without an account. Parts only the engine runs (connectors, SQL/Cypher bodies) are shown as information."
+        },
+        "prometheux.localCheck.vlitePath": {
+          "type": "string",
+          "default": "",
+          "description": "The vadalog-lite binary for the local check. Empty: the one shipped with the extension, else `vlite` on PATH."
+        },
         "prometheux.pxPath": {
           "type": "string",
           "default": "px",
@@ -747,7 +757,8 @@
     "vscode:prepublish": "npm run build -- --production",
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:local-check": "npm run build && node test/integration/runLocalCheckTest.mjs",
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/localCheck.ts --bundle --platform=node --format=cjs --outfile=out/unit/localCheck.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

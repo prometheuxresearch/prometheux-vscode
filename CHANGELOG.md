@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Vadalog is checked while you type**, locally and without an account, by vadalog-lite
+  (`vlite`): syntax errors at their exact position, arity mismatches, unbound head variables,
+  variables used once and predicates that are always empty, a few milliseconds per check and
+  without reading any bound data. Connectors, SQL/Cypher rule bodies and engine functions vlite
+  doesn't have show as information; an unknown function is a warning. Settings:
+  `prometheux.localCheck.enabled`, `prometheux.localCheck.vlitePath`. Needs `vlite` on PATH for
+  now (bundling it in the extension comes next).
+
 ## 0.2.6 — 2026-12-07
 
 - **Works with the platform's project API again.** The platform serves projects under
