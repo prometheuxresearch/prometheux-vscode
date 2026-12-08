@@ -125,6 +125,10 @@ not on your PATH. Everything else works without it.
 - **Code completion**: annotations, aggregations, built-in and namespaced functions, graph
   primitives (`#TC`, `#CC`, `#PR`, …) and the predicates defined in the open file, following the
   Prometheux Vadalog grammar reference.
+- **Go to Definition** (F12, or Cmd/Ctrl+click) on a predicate: its rules, facts and `@bind`
+  source in the open file, or in the workspace's other Vadalog files when the file doesn't define
+  it (the concepts of a downloaded ontology). Works on files that don't parse yet, and from inside
+  annotation strings such as `@output("reach")`.
 - **Foundry osdk binds**: in a workspace with a Foundry ontology (the `ontology-metadata.json`
   that `foundry generate-osdk` writes under `osdk-output/`), the target of
   `@bind("…", "osdk", "…", "")` completes with its object types and actions. Choosing one writes

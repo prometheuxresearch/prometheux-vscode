@@ -747,7 +747,8 @@
     "vscode:prepublish": "npm run build -- --production",
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:language": "npm run build && node test/integration/runLanguageTest.mjs",
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/symbols.ts --bundle --platform=node --format=cjs --outfile=out/unit/symbols.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
