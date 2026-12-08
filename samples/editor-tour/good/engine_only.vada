@@ -1,0 +1,16 @@
+% Valid on the Prometheux engine, but vadalog-lite (the local check) can't run it.
+% Expect only blue "information" squiggles here, no red or yellow ones.
+
+% A warehouse table instead of a local CSV.
+@bind("position", "iceberg", "warehouse.finance", "positions").
+
+% A rule whose body is SQL.
+desk_exposure(Desk, Amount) <- SELECT desk, sum(amount) FROM position GROUP BY desk.
+
+% A function only the engine has.
+dated(Desk, Day) <- desk_exposure(Desk, _), Day = as_date("2026-12-08").
+
+% Descriptive annotations are fine: no squiggle at all.
+@model("desk_exposure", "['desk:string', 'amount:double']").
+
+@output("dated").

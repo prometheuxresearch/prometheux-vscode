@@ -1,0 +1,14 @@
+% Money, built on org.vada and people.vada. Also shows the engine's other syntax:
+% `:-` works like `<-`, and `~` negates like `not`.
+
+payroll_under(M, Total) :- reports_to(E, M), employee(E, _, _, S), Total = msum(S, <E>).
+
+% People who manage nobody (`~manages` is defined in org.vada).
+individual_contributor(E) <- employee(E, _, _, _), ~manages(E).
+
+% A parameter with a default; give another value at run time.
+@param("min_total", 200000).
+big_budget(M, Total) <- payroll_under(M, Total), Total > ${min_total}.
+
+% `${as_of}` has no @param: it is given at run time, so it is not an error here.
+snapshot(M, Total, Day) <- big_budget(M, Total), Day = ${as_of}.

@@ -1,0 +1,4 @@
+% Red: `@ouptut` is not an annotation (did you mean @output?).
+
+top(M) <- team_size(M, N), N > 2.
+@ouptut("top").

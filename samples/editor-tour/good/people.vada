@@ -1,0 +1,13 @@
+% People and departments. Everything here is an input: other files build on it.
+% Cmd+click `employee` in org.vada or report.vada: it lands on the @bind below.
+
+@bind("employee", "csv useHeaders=true", "../data", "employees.csv").
+@mapping("employee", 0, "id", "int").
+@mapping("employee", 1, "name", "string").
+@mapping("employee", 2, "manager_id", "int").
+@mapping("employee", 3, "salary", "int").
+
+% Facts: Cmd+click `works_in` in report.vada lands here.
+works_in(1, "Leadership").
+works_in(2, "Engineering"). works_in(4, "Engineering"). works_in(5, "Engineering").
+works_in(3, "Research"). works_in(6, "Research"). works_in(7, "Research").

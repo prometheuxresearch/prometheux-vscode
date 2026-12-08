@@ -1,0 +1,5 @@
+% Yellow on line 4: `reprots_to` (a typo of reports_to) is defined nowhere, so it is always empty.
+% Cmd+click it: nothing. Cmd+click `employee` on line 5: people.vada.
+
+chain(E, M) <- reprots_to(E, M).
+named(E, N) <- employee(E, N, _, _), chain(E, _).

@@ -129,6 +129,8 @@ not on your PATH. Everything else works without it.
   source in the open file, or in the workspace's other Vadalog files when the file doesn't define
   it (the concepts of a downloaded ontology). Works on files that don't parse yet, and from inside
   annotation strings such as `@output("reach")`.
+- **Try both** with [`samples/editor-tour`](samples/editor-tour/README.md): good files that build on
+  each other, and broken ones with one mistake each.
 - **Foundry osdk binds**: in a workspace with a Foundry ontology (the `ontology-metadata.json`
   that `foundry generate-osdk` writes under `osdk-output/`), the target of
   `@bind("…", "osdk", "…", "")` completes with its object types and actions. Choosing one writes
