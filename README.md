@@ -140,6 +140,11 @@ not on your PATH. Everything else works without it.
   for a numeric column, largest first, value at the tip, hover for details) or **Graph** (the first
   two columns as nodes, each row an edge; click a node to focus on its edges). Colors follow the
   editor theme.
+- **Pin results as expected**: `📌 Expect these rows` next to a rule's live count saves its rows
+  in `<file>.expected.json` (sorted, reviewable in a PR). From then on the lens shows `✓ as expected`
+  or `✗ +2 −1 vs expected` while you type, with `Accept these rows` to take the new ones; its rows
+  in Results are marked against the expected ones. Every pinned predicate is a test in VS Code's
+  **Test panel**; a failure opens as an expected-vs-actual diff of the rows.
 - **Hover a predicate** anywhere (a rule head or body, an `@output("…")`): its live row count and
   what changed since saved, its columns and first rows, links to show all rows or trace them through
   its rules, and what defines it (rules, facts or an input), each a link to its line.

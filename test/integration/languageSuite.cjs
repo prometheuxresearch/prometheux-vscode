@@ -334,6 +334,40 @@ function liveTests() {
     assert.match(await hover(2, "reach"), /\*\*reach\*\* · 1 row/);
   });
 
+  test("pin a predicate's rows: ✓ while they match, ✗ with the diff when an edit changes them", async () => {
+    const fs = require("node:fs");
+    const document = await vscode.workspace.openTextDocument(uri("good.vada"));
+    const editor = await vscode.window.showTextDocument(document);
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "live results");
+    const titles = async () => ((await vscode.commands.executeCommand("vscode.executeCodeLensProvider", document.uri)) ?? []).map((l) => l.command?.title ?? "");
+    assert.ok((await titles()).includes("$(pin) Expect these rows"));
+
+    await vscode.commands.executeCommand("prometheux.expect.pin", document.uri, "reach");
+    const pinned = uri("good.expected.json").fsPath;
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(pinned, "utf8")).predicates.reach.rows, [[1, 2]]);
+    await waitFor(async () => (await titles()).includes("$(pulse) reach · 1 row · $(pass) as expected"), "✓ as expected");
+    assert.deepStrictEqual(await api.expectations.check(document.uri), { reach: { outcome: "passed" } });
+
+    // An edit (unsaved) that changes the rows: ✗, an Accept lens, the Test panel fails, the rows are marked.
+    await editor.edit((e) => e.insert(new vscode.Position(0, 0), "e(2, 3).\n"));
+    await waitFor(async () => (await titles()).includes("$(pulse) reach · 2 rows · +1 since saved · $(error) +1 vs expected"), "✗ after the edit");
+    assert.ok((await titles()).includes("$(check) Accept these rows"));
+    assert.deepStrictEqual(await api.expectations.check(document.uri), { reach: { outcome: "failed", message: "+1 vs expected" } });
+    await vscode.commands.executeCommand("prometheux.live.show", document.uri, "reach");
+    const shown = await waitFor(() => (api.results.current?.type === "tables" && api.results.current.tables[0]?.note?.includes("vs expected") ? api.results.current : undefined), "rows against expected");
+    assert.deepStrictEqual(shown.tables[0].rows, [[2, 3], [1, 2]]);
+    assert.deepStrictEqual(shown.tables[0].marks, ["added", null]);
+
+    // Accept: the new rows become the expected ones.
+    await vscode.commands.executeCommand("prometheux.expect.pin", document.uri, "reach");
+    await waitFor(async () => (await titles()).includes("$(pulse) reach · 2 rows · +1 since saved · $(pass) as expected"), "✓ after accepting");
+
+    // Clean up for the tests that follow.
+    await editor.edit((e) => e.delete(new vscode.Range(0, 0, 1, 0)));
+    fs.rmSync(pinned);
+    await waitFor(async () => (await titles()).includes("$(pulse) reach · 1 row"), "back to the start");
+  });
+
   test("the scratch console runs ad-hoc rules against the file, live", async () => {
     const base = await vscode.workspace.openTextDocument(uri("good.vada"));
     await vscode.window.showTextDocument(base);

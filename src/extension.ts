@@ -28,6 +28,7 @@ import { WorkspaceIndex } from "./vadalog/workspaceIndex";
 import { LocalRunner } from "./run/localRunner";
 import { DerivationView } from "./run/derivationView";
 import { LiveResults } from "./run/liveResults";
+import { ExpectationTests } from "./run/expectationTests";
 import { VadalogHoverProvider } from "./vadalog/hover";
 import { RunTargetStatus, runTargetOf } from "./run/runTargetStatus";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
@@ -67,6 +68,7 @@ export interface ExtensionApi {
   localRunner: LocalRunner;
   derivations: DerivationView;
   live: LiveResults;
+  expectations: ExpectationTests;
   accounts: AccountManager;
   accountEditor: AccountEditor;
   /** The extension's storage, so tests can seed what an older version left behind. */
@@ -99,7 +101,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   const derivations = new DerivationView();
   localRunner.derivations = derivations;
   const live = new LiveResults(context.extensionPath, vadalogIndex, localRunner, output);
-  context.subscriptions.push(derivations, live, new VadalogHoverProvider(vadalogIndex, live));
+  const expectations = new ExpectationTests(context.extensionPath, vadalogIndex, localRunner, live.onDidPin);
+  context.subscriptions.push(derivations, live, new VadalogHoverProvider(vadalogIndex, live), expectations);
   const accountsView = new AccountsView(accounts);
   const onFoundry = () => accounts.active?.account.platform === "foundry";
   // Downloaded ontologies are a Prometheux thing: the Local view lists them on Prometheux accounts.
@@ -331,6 +334,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     }),
     command("prometheux.live.show", (uri: vscode.Uri, name: string) => live.show(uri, name)),
     command("prometheux.live.resume", (uri: vscode.Uri) => live.resume(uri)),
+    command("prometheux.expect.pin", (uri: vscode.Uri, name: string) => live.pin(uri, name)),
     command("prometheux.openScratch", (uri?: unknown) => live.openScratch(uri instanceof vscode.Uri ? uri : undefined)),
     command("prometheux.explainFact", (fact?: unknown) => (typeof fact === "string" ? localRunner.explainFact(fact) : undefined)),
     command("prometheux.whyEmpty", (predicate?: unknown) => localRunner.whyEmpty(typeof predicate === "string" ? predicate : undefined)),
@@ -442,6 +446,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     localRunner,
     derivations,
     live,
+    expectations,
     computes,
     local,
     sync,

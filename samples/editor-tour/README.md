@@ -38,6 +38,12 @@ save to make it the new baseline. **Scratch:** click 🧪 in the editor title an
 **Hover:** in `playground.vada` or `network/analysis.vada`, hover any predicate, even one in a rule
 body or an `@output`, for its rows and where it is defined, without clicking anything.
 
+**Pin it:** run `ownership/risk.vada` live and click `📌 Expect these rows` next to `risk_report`
+(6 rows): `risk.expected.json` appears and the lens says `✓ as expected`. Now change `T > 0.5` in
+`control.vada`: `risk_report` turns `✗ … vs expected`, the Test panel (flask icon in the activity bar)
+lists it as failed with a diff of the rows; undo, and it's green again. Delete `risk.expected.json`
+to start over.
+
 **Explore:** click the `price` lens in `playground.vada` (or run any file), type `LON` in the filter,
 click the `P` header to sort, then **Chart** for the prices as bars and **Graph** for the routes as a
 network; click a city to focus on its connections.

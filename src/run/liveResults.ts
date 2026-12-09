@@ -11,6 +11,7 @@ import { VliteUnavailable } from "../vadalog/localCheck";
 import { vliteBinary } from "../vadalog/localDiagnostics";
 import { predicateDefinitions } from "../vadalog/symbols";
 import type { WorkspaceIndex } from "../vadalog/workspaceIndex";
+import { MAX_PINNED_ROWS, readExpectations, verdict, writeExpectation, type ExpectationsFile } from "./expectations";
 import { diffLabel, diffRows } from "./liveDiff";
 import { assemble, LocalRunError, missingParams, runLocal, type SourceFile, type SourceSpan } from "./localRun";
 import type { LocalRunner } from "./localRunner";
@@ -40,6 +41,8 @@ interface FileState {
   problem?: string;
   /** Why live results are off for this file (too slow, engine-only parts). */
   off?: string;
+  /** The rows pinned for this file's predicates (`<name>.expected.json`). */
+  expected?: ExpectationsFile;
 }
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
@@ -54,6 +57,9 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
   private readonly scratch = new Map<string, vscode.Uri>();
   private readonly pending = new Map<string, { timer: NodeJS.Timeout; abort: AbortController }>();
   private readonly lensesChanged = new vscode.EventEmitter<void>();
+  private readonly pinned = new vscode.EventEmitter<vscode.Uri>();
+  /** Expectations were pinned, accepted or removed for a file. */
+  readonly onDidPin = this.pinned.event;
   readonly onDidChangeCodeLenses = this.lensesChanged.event;
   private readonly subscriptions: vscode.Disposable[];
 
@@ -65,6 +71,7 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
   ) {
     this.subscriptions = [
       this.lensesChanged,
+      this.pinned,
       vscode.languages.registerCodeLensProvider({ language: "vadalog" }, this),
       vscode.workspace.onDidChangeTextDocument((e) => this.changed(e.document)),
       vscode.workspace.onDidSaveTextDocument((document) => this.schedule(document, 0)),
@@ -175,7 +182,10 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
       (await this.index.files(entryDoc.uri))
         .filter((f) => f.uri.scheme === "file" && f.definitions.some((d) => d.name === name))
         .map((f) => ({ label: vscode.workspace.asRelativePath(f.uri), path: f.uri.fsPath, text: f.text }));
-    const maxRows = vscode.workspace.getConfiguration("prometheux").get<number>("results.maxRows", 1000);
+    // Enough rows to compare every pinned predicate exactly.
+    if (!base) state.expected = readExpectations(document.uri.fsPath);
+    const pinnedMost = Math.max(0, ...Object.values(state.expected?.predicates ?? {}).map((e) => e.rows.length + 1));
+    const maxRows = Math.max(vscode.workspace.getConfiguration("prometheux").get<number>("results.maxRows", 1000), pinnedMost);
     /** Run the file with `text` as its content; undefined when a parameter has no value. */
     const snapshot = async (text: string): Promise<Snapshot | undefined> => {
       const assembly = await assemble(bin, { ...entry, text }, definers, signal);
@@ -273,14 +283,34 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
       // A scratch is never saved: "since saved" means nothing there.
       const change = this.scratch.has(document.uri.toString()) ? "" : this.change(state, d.name);
       const stale = state.problem ? " (before the last edit)" : "";
+      const expected = state.expected?.predicates[d.name];
+      const check = expected ? verdict(expected, latest.rows[d.name] ?? []) : undefined;
+      const pin = check ? (check.ok ? " · $(pass) as expected" : ` · $(error) ${check.label}`) : "";
+      const at = new vscode.Range(line, 0, line, 0);
       lenses.push(
-        new vscode.CodeLens(new vscode.Range(line, 0, line, 0), {
-          title: `$(pulse) ${d.name} · ${plural(count, "row")}${change ? ` · ${change} since saved` : ""}${stale}`,
+        new vscode.CodeLens(at, {
+          title: `$(pulse) ${d.name} · ${plural(count, "row")}${change ? ` · ${change} since saved` : ""}${pin}${stale}`,
           command: "prometheux.live.show",
           arguments: [document.uri, d.name],
-          tooltip: `${d.name}: ${plural(count, "row")} on vadalog-lite (${Math.round(latest.ms)} ms). Click for the rows.`,
+          tooltip: `${d.name}: ${plural(count, "row")} on vadalog-lite (${Math.round(latest.ms)} ms)${check ? `, ${check.label}` : ""}. Click for the rows.`,
         }),
       );
+      if (this.scratch.has(document.uri.toString()) || state.problem) continue;
+      if (!expected) {
+        lenses.push(new vscode.CodeLens(at, {
+          title: "$(pin) Expect these rows",
+          command: "prometheux.expect.pin",
+          arguments: [document.uri, d.name],
+          tooltip: `Pin ${d.name}'s current rows in ${document.uri.path.split("/").pop()?.replace(/\.[^.]+$/, "")}.expected.json: from then on, any change to them is flagged here and in the Test panel.`,
+        }));
+      } else if (check && !check.ok) {
+        lenses.push(new vscode.CodeLens(at, {
+          title: "$(check) Accept these rows",
+          command: "prometheux.expect.pin",
+          arguments: [document.uri, d.name],
+          tooltip: `Make the current rows of ${d.name} the expected ones.`,
+        }));
+      }
     }
     return lenses;
   }
@@ -298,6 +328,21 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
     const latest = state.latest;
     if (!latest || !(name in latest.counts)) return undefined;
     const rows = latest.rows[name] ?? [];
+    // Rows that differ from the pinned ones come first, marked against them.
+    const expected = state.expected?.predicates[name];
+    const check = expected && verdict(expected, rows);
+    if (check && !check.ok) {
+      const unexpected = new Set(check.diff.added.map((r) => JSON.stringify(r)));
+      const same = rows.filter((r) => !unexpected.has(JSON.stringify(r)));
+      return {
+        name,
+        columns: latest.columns[name] ?? expected.columns,
+        types: latest.types[name],
+        rows: [...check.diff.added, ...check.diff.removed, ...same],
+        marks: [...check.diff.added.map(() => "added" as const), ...check.diff.removed.map(() => "removed" as const), ...same.map(() => null)],
+        note: `${check.label} (green: not expected, struck: expected but missing)`,
+      };
+    }
     const baseline = state.baseline;
     const exact = !!baseline && !latest.truncated.has(name) && !baseline.truncated.has(name);
     if (!baseline || baseline === latest) return { name, columns: latest.columns[name] ?? [], types: latest.types[name], rows };
@@ -325,6 +370,32 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
     if (!state?.latest || !table) return;
     const subtitle = `live on vadalog-lite (local) · ${Math.round(state.latest.ms)} ms · ${plural(state.latest.counts[name] ?? 0, "row")}`;
     await this.runner.present(`${name} · ${vscode.workspace.asRelativePath(uri)}`, subtitle, [table], state.latest.context);
+  }
+
+  /** Pin a predicate's current rows as the expected ones (or accept new ones). */
+  async pin(uri: vscode.Uri, name: string): Promise<void> {
+    const state = this.states.get(uri.toString());
+    const latest = state?.latest;
+    if (!state || !latest || !(name in latest.counts)) {
+      vscode.window.showInformationMessage(`No live rows for ${name} yet.`);
+      return;
+    }
+    let rows = latest.rows[name] ?? [];
+    if (latest.truncated.has(name)) {
+      // The live run cut the rows: run once more for all of them.
+      const count = latest.counts[name];
+      if (count > MAX_PINNED_ROWS) {
+        vscode.window.showWarningMessage(`${name} has ${count.toLocaleString()} rows: at most ${MAX_PINNED_ROWS.toLocaleString()} can be pinned.`);
+        return;
+      }
+      const { bin, program, params } = latest.context;
+      rows = ((await runLocal(bin, program, 0, undefined, params, true)).evaluation.resultSet as Record<string, unknown[][]>)[name] ?? [];
+    }
+    const file = writeExpectation(uri.fsPath, name, latest.columns[name] ?? [], rows);
+    this.output.appendLine(`📌 Pinned ${plural(rows.length, "row")} of ${name} in ${vscode.workspace.asRelativePath(file)}`);
+    this.pinned.fire(uri);
+    const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+    if (document) this.schedule(document, 0);
   }
 
   resume(uri: vscode.Uri): void {

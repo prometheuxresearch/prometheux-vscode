@@ -13,6 +13,9 @@
   (vadalog-lite in the background), with what your unsaved edits added and removed since the last
   save; click for the rows with the changes highlighted.
 - **Scratch console**: ad-hoc rules next to a file, run live against everything it derives.
+- **Pin results as expected**: one click saves a predicate's rows in `<file>.expected.json`; the
+  live lens then shows ✓ or ✗ with the difference as you type, and every pinned predicate runs in the
+  Test panel, failures shown as an expected-vs-actual diff.
 - **Hover a predicate** for its live rows (count, changes since saved, first rows, links to all rows
   and to tracing them) and what defines it.
 - **The local check reads the files a file uses**: a predicate defined in another workspace file
