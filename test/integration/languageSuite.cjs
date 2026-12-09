@@ -283,8 +283,9 @@ function liveTests() {
     await vscode.commands.executeCommand("prometheux.live.show", document.uri, "reach");
     const shown = await waitFor(() => (api.results.current?.type === "tables" && api.results.current.title.startsWith("reach") ? api.results.current : undefined), "live rows");
     const [table] = shown.tables;
-    assert.deepStrictEqual(table.rows, [[1, 2], [2, 3]]);
-    assert.deepStrictEqual(table.marks, [null, "added"]);
+    // What changed comes first.
+    assert.deepStrictEqual(table.rows, [[2, 3], [1, 2]]);
+    assert.deepStrictEqual(table.marks, ["added", null]);
     assert.strictEqual(table.note, "+1 since saved");
     await vscode.commands.executeCommand("undo");
     await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the lens after undo");

@@ -262,12 +262,16 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
     const diff = diffRows(baseline.rows[name] ?? [], rows, exact);
     const added = new Set(diff.added.map((r) => JSON.stringify(r)));
     const label = diffLabel(diff, baseline.counts[name] ?? 0, latest.counts[name] ?? 0);
+    // What changed comes first: added rows, then removed ones, then the rest.
+    const same = rows.filter((r) => !added.has(JSON.stringify(r)));
     return {
       name,
       columns: latest.columns[name] ?? baseline.columns[name] ?? [],
       types: latest.types[name],
-      rows: exact ? [...rows, ...diff.removed] : rows,
-      marks: exact ? [...rows.map((r) => (added.has(JSON.stringify(r)) ? ("added" as const) : null)), ...diff.removed.map(() => "removed" as const)] : undefined,
+      rows: exact ? [...diff.added, ...diff.removed, ...same] : rows,
+      marks: exact
+        ? [...diff.added.map(() => "added" as const), ...diff.removed.map(() => "removed" as const), ...same.map(() => null)]
+        : undefined,
       note: label ? `${label} since saved${exact ? "" : " (counts only: rows were cut at the row cap)"}` : undefined,
     };
   }

@@ -22,6 +22,8 @@ export const STYLES = `
 .px-results tr:hover .px-why button, .px-why button:focus { visibility: visible; }
 .px-why-empty { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; padding: 0 0 0 8px; font: inherit; }
 .px-why-empty:hover { text-decoration: underline; }
+.px-toggle { background: none; border: 1px solid var(--vscode-button-secondaryBackground, rgba(128,128,128,.4)); color: var(--vscode-foreground); cursor: pointer; margin-left: 8px; padding: 0 6px; font: inherit; font-size: .9em; border-radius: 3px; }
+.px-changes-only tr.px-same { display: none; }
 .px-results tr.px-added td { background: var(--vscode-diffEditor-insertedTextBackground, rgba(155,185,85,.2)); }
 .px-results tr.px-removed td { background: var(--vscode-diffEditor-removedTextBackground, rgba(255,0,0,.2)); text-decoration: line-through; opacity: .8; }
 `;
@@ -32,6 +34,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+/** Tables showing changes only; kept across re-renders of the panel. */
+const changesOnly = new Set<string>();
 
 function formatCell(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -50,6 +55,22 @@ export function renderTable(
   const name = el("div", "px-table-name", `${table.name} `);
   name.append(el("span", "px-note", `(${count})`));
   if (table.note) name.append(el("span", "px-note", ` · ${table.note}`));
+  const hasChanges = table.marks?.some((m) => m) ?? false;
+  if (hasChanges) {
+    const toggle = el("button", "px-toggle");
+    const apply = () => {
+      const on = changesOnly.has(table.name);
+      wrapper.classList.toggle("px-changes-only", on);
+      toggle.textContent = on ? "Show all rows" : "Show changes only";
+    };
+    toggle.addEventListener("click", () => {
+      if (changesOnly.has(table.name)) changesOnly.delete(table.name);
+      else changesOnly.add(table.name);
+      apply();
+    });
+    name.append(toggle);
+    queueMicrotask(apply);
+  }
   if (onWhyEmpty && table.rows.length === 0) {
     const why = el("button", "px-why-empty", "Why is this empty?");
     why.addEventListener("click", () => onWhyEmpty());
@@ -75,6 +96,7 @@ export function renderTable(
     const tr = el("tr");
     const mark = table.marks?.[index];
     if (mark) tr.className = `px-${mark}`;
+    else if (hasChanges) tr.className = "px-same";
     if (onExplain && mark === "removed") tr.append(el("td"));
     else if (onExplain) {
       const why = el("td", "px-why");
