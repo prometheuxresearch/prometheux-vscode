@@ -3,6 +3,7 @@
 // rows), and what defines it, with links to each definition.
 import * as vscode from "vscode";
 import type { LiveResults } from "../run/liveResults";
+import { columnDecimals, displayNumber } from "../results/explore";
 import { isDialectFunction } from "./completion";
 import { type Definition, definitionsOf } from "./symbols";
 import type { WorkspaceIndex } from "./workspaceIndex";
@@ -13,11 +14,38 @@ const ROWS_SHOWN = 5;
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-/** A cell for a markdown table: pipes and line breaks escaped, long values cut. */
-function cell(value: unknown): string {
-  const text = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-  const short = text.length > 40 ? `${text.slice(0, 39)}…` : text;
-  return short.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
+/** A cell as plain text: numbers without float noise, long values cut, on one line. */
+function cell(value: unknown, type?: string): string {
+  const text =
+    value === null || value === undefined
+      ? ""
+      : typeof value === "number"
+        ? displayNumber(value, type)
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
+  const flat = text.replace(/\s+/g, " ");
+  return flat.length > 28 ? `${flat.slice(0, 27)}…` : flat;
+}
+
+/**
+ * Rows as an aligned monospace block (hovers render tables without borders or padding): padded
+ * columns, a rule under the header, numbers right-aligned.
+ */
+export function rowsBlock(columns: string[], types: string[] | undefined, rows: unknown[][]): string {
+  const numeric = columns.map((_, c) => rows.some((r) => typeof r[c] === "number"));
+  const decimals = columns.map((_, c) => columnDecimals(rows.map((r) => r[c]), types?.[c]));
+  const cells = rows.map((r) =>
+    columns.map((_, c) => {
+      const v = r[c];
+      const d = decimals[c];
+      return typeof v === "number" && d !== undefined ? v.toFixed(d) : cell(v, types?.[c]);
+    }),
+  );
+  const widths = columns.map((h, c) => Math.max(h.length, ...cells.map((r) => r[c].length)));
+  const pad = (text: string, c: number) => (numeric[c] ? text.padStart(widths[c]) : text.padEnd(widths[c]));
+  const line = (parts: string[]) => parts.map(pad).join("  ").trimEnd();
+  return [line(columns), widths.map((w) => "─".repeat(w)).join("  "), ...cells.map(line)].join("\n");
 }
 
 /** A command link for trusted markdown. */
@@ -63,9 +91,7 @@ export class VadalogHoverProvider implements vscode.HoverProvider, vscode.Dispos
       const change = live.change ? ` · ${live.change} since saved` : "";
       md.appendMarkdown(`**${name}** · ${plural(live.count, "row")}${change} *(live)*\n\n`);
       if (live.rows.length && live.columns.length) {
-        md.appendMarkdown(`| ${live.columns.map(cell).join(" | ")} |\n|${live.columns.map(() => "---").join("|")}|\n`);
-        for (const row of live.rows.slice(0, ROWS_SHOWN)) md.appendMarkdown(`| ${row.map(cell).join(" | ")} |\n`);
-        md.appendMarkdown("\n");
+        md.appendCodeblock(rowsBlock(live.columns, live.types, live.rows.slice(0, ROWS_SHOWN)), "text");
       }
       const links: string[] = [];
       if (live.count > ROWS_SHOWN) links.push(`… ${plural(live.count - ROWS_SHOWN, "more row")}`);

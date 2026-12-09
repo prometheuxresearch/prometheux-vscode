@@ -13,7 +13,30 @@ export function isNumericColumn(table: ResultTable, col: number): boolean {
 
 export function cellText(value: unknown): string {
   if (value === null || value === undefined) return "";
+  if (typeof value === "number") return displayNumber(value);
   return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+/**
+ * Decimals to show for a column of decimals, the same on every row so the points line up: compact
+ * (2 above 1, 3 significant below), at most 4. Undefined for a column without decimals.
+ */
+export function columnDecimals(values: unknown[], type?: string): number | undefined {
+  const isDouble = type?.toUpperCase() === "DOUBLE";
+  const doubles = values.filter((v): v is number => typeof v === "number" && (!Number.isInteger(v) || isDouble));
+  if (!doubles.length) return undefined;
+  const needed = doubles.map((v) => {
+    const compact = Math.abs(v) >= 1 || v === 0 ? Number(v.toFixed(2)) : Number(v.toPrecision(3));
+    return (String(compact).split(".")[1] ?? "").length;
+  });
+  return Math.min(4, Math.max(1, ...needed));
+}
+
+/** A number for reading: float noise rounded away (13.600000000000001 → 13.6); a DOUBLE keeps its ".0". */
+export function displayNumber(value: number, type?: string): string {
+  if (!Number.isFinite(value)) return String(value);
+  if (Number.isInteger(value)) return type?.toUpperCase() === "DOUBLE" ? `${value}.0` : String(value);
+  return String(Number(value.toPrecision(12)));
 }
 
 export interface ColumnStats {

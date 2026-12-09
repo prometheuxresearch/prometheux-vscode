@@ -325,8 +325,7 @@ function liveTests() {
     // On the rule head: the rows, a link to all of them, and the rule.
     const reach = await hover(1, "reach");
     assert.match(reach, /\*\*reach\*\* · 1 row \*\(live\)\*/);
-    assert.match(reach, /\| X \| Y \|/);
-    assert.match(reach, /\| 1 \| 2 \|/);
+    assert.match(reach, /X  Y\n─  ─\n1  2/);
     assert.match(reach, /Show all rows/);
     assert.match(reach, /Defined by 1 rule: \[good\.vada:2\]/);
     // On a body atom whose predicate is facts.

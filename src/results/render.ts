@@ -1,6 +1,6 @@
 // Renders result tables with DOM APIs (values are never parsed as HTML).
 // Runs inside the Results panel webview.
-import { bars, chartColumns, columnStats, filterRows, graphData, isGraph, layout, sortRows, ticks } from "./explore";
+import { bars, chartColumns, columnDecimals, columnStats, displayNumber, filterRows, graphData, isGraph, layout, sortRows, ticks } from "./explore";
 import type { ResultTable, ResultsMessage } from "./model";
 
 export const STYLES = `
@@ -13,6 +13,7 @@ export const STYLES = `
 .px-results table { border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
 .px-results th, .px-results td { padding: 2px 10px; text-align: left; white-space: pre; border-bottom: 1px solid var(--vscode-panel-border, rgba(128,128,128,.25)); }
 .px-results th { position: sticky; top: 0; background: var(--vscode-editor-background); }
+.px-results td.px-num { text-align: right; font-variant-numeric: tabular-nums; }
 .px-results th small { display: block; font-weight: normal; color: var(--vscode-descriptionForeground); }
 .px-error { white-space: pre-wrap; color: var(--vscode-errorForeground); font-family: var(--vscode-editor-font-family); }
 .px-pager { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
@@ -63,8 +64,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 /** Tables showing changes only; kept across re-renders of the panel. */
 const changesOnly = new Set<string>();
 
-function formatCell(value: unknown): string {
+function formatCell(value: unknown, type?: string): string {
   if (value === null || value === undefined) return "";
+  if (typeof value === "number") return displayNumber(value, type);
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
@@ -356,6 +358,8 @@ export function renderTable(
     thead.append(head);
     grid.append(thead);
     const tbody = el("tbody");
+    // Decimals per column, so the points line up; the exact value is in the cell's tooltip.
+    const decimals = table.columns.map((_, c) => columnDecimals(table.rows.map((r) => r[c]), table.types?.[c]));
     for (const i of indices.slice(0, maxRows)) {
       const tr = el("tr");
       const mark = table.marks?.[i];
@@ -369,7 +373,14 @@ export function renderTable(
         why.append(button);
         tr.append(why);
       }
-      for (const cell of table.rows[i]) tr.append(el("td", undefined, formatCell(cell)));
+      table.rows[i].forEach((cell, c) => {
+        const d = decimals[c];
+        const exact = formatCell(cell, table.types?.[c]);
+        const shown = typeof cell === "number" && d !== undefined ? cell.toFixed(d) : exact;
+        const td = el("td", typeof cell === "number" ? "px-num" : undefined, shown);
+        if (shown !== exact) td.title = exact;
+        tr.append(td);
+      });
       tbody.append(tr);
     }
     grid.append(tbody);

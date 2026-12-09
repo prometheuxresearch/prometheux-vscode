@@ -65,3 +65,17 @@ test("graph: opposite edges with the same label are one two-way edge", () => {
     ["C", "B", "3", false],
   ]);
 });
+
+test("displayNumber: float noise rounded away, a DOUBLE keeps .0", () => {
+  assert.equal(x.displayNumber(13.600000000000001), "13.6");
+  assert.equal(x.displayNumber(7, "DOUBLE"), "7.0");
+  assert.equal(x.displayNumber(7, "INT"), "7");
+  assert.equal(x.displayNumber(0.1 + 0.2), "0.3");
+});
+
+test("columnDecimals: the same decimals on every row, compact, at most 4", () => {
+  assert.equal(x.columnDecimals([9.8, 7, 13.600000000000001], "DOUBLE"), 1);
+  assert.equal(x.columnDecimals([0.0454657499165, 0.060449909783], "DOUBLE"), 4);
+  assert.equal(x.columnDecimals([1234.5678, 2.5]), 2);
+  assert.equal(x.columnDecimals([3, 4], "INT"), undefined);
+});
