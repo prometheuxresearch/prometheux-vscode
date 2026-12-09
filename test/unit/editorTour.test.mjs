@@ -23,7 +23,9 @@ try {
 const withVlite = { skip: available ? false : "vlite with `parse` is not installed" };
 
 const ROOT = new URL("../../samples/editor-tour/", import.meta.url).pathname;
-const files = ["good", "broken", "ownership", "network"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((f) => `${dir}/${f}`));
+const files = ["good", "broken", "ownership", "network"].flatMap((dir) =>
+  readdirSync(join(ROOT, dir)).filter((f) => f.endsWith(".vada")).map((f) => `${dir}/${f}`),
+);
 const text = Object.fromEntries(files.map((f) => [f, readFileSync(join(ROOT, f), "utf8")]));
 const defined = Object.fromEntries(files.map((f) => [f, new Set(predicateDefinitions(text[f]).map((d) => d.name))]));
 

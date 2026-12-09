@@ -162,6 +162,16 @@ const completionProvider: vscode.CompletionItemProvider = {
   },
 };
 
+/** Every function name of the dialect, bare and `namespace:function`. */
+export function dialectFunctionNames(): string[] {
+  return [...FUNCTIONS.map((f) => f.label), ...Object.entries(NAMESPACES).flatMap(([ns, names]) => names.map((n) => `${ns}:${n}`))];
+}
+
+/** Every annotation name, without the `@`. */
+export function annotationNames(): string[] {
+  return [...new Set(ANNOTATIONS.map((a) => a.label.replace(/^@/, "").split(" ")[0]))];
+}
+
 /** Whether `name` is a function of the Prometheux dialect (bare or `namespace:function`). */
 export function isDialectFunction(name: string): boolean {
   const [ns, fn] = name.includes(":") ? name.split(":", 2) : [undefined, name];

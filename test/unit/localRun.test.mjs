@@ -23,7 +23,7 @@ const withVlite = { skip: available ? false : "vlite with `parse` is not install
 // The editor tour as a workspace.
 const ROOT = new URL("../../samples/editor-tour/", import.meta.url).pathname;
 const tour = ["good", "broken", "ownership", "network"].flatMap((dir) =>
-  readdirSync(join(ROOT, dir)).map((f) => ({ label: `${dir}/${f}`, path: join(ROOT, dir, f), text: readFileSync(join(ROOT, dir, f), "utf8") })),
+  readdirSync(join(ROOT, dir)).filter((f) => f.endsWith(".vada")).map((f) => ({ label: `${dir}/${f}`, path: join(ROOT, dir, f), text: readFileSync(join(ROOT, dir, f), "utf8") })),
 );
 const file = (label) => tour.find((f) => f.label === label);
 const definers = async (name) => tour.filter((f) => predicateDefinitions(f.text).some((d) => d.name === name));

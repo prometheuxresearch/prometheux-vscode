@@ -46,6 +46,11 @@ writeFileSync(join(workspace, "empty_case.vada"), 'huge(X) <- account(X, B), B >
 // A graph function over a predicate another file defines.
 writeFileSync(join(workspace, "edges.vada"), "e2(1, 2, 1.0). e2(2, 3, 1.0).\n");
 writeFileSync(join(workspace, "graph_user.vada"), 'far(X, Y, H) <- #ASP(e2), X != Y.\n@output("far").\n');
+// Quick fixes: one mistake each.
+writeFileSync(join(workspace, "fix_single.vada"), "e(1, 2).\nlead(E) <- e(E, Boss).\n");
+writeFileSync(join(workspace, "fix_typo.vada"), 'e(1, 2).\nreach(X, Y) <- e(X, Y).\nchain(X) <- reahc(X, _). % reahc is a typo\n@output("chain").\n');
+writeFileSync(join(workspace, "fix_fn.vada"), 'e("a", 1).\nshout(U) <- e(X, _), U = to_uper(X).\n');
+writeFileSync(join(workspace, "fix_annotation.vada"), 'e(1, 2).\nr(X) <- e(X, _).\n@ouptut("r").\n');
 // Uses high_value from concepts/ and an undefined predicate.
 writeFileSync(join(workspace, "uses_other.vada"), 'vip(X) <- high_value(X), missing(X).\n@output("vip").\n');
 

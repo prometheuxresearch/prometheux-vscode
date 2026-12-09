@@ -30,6 +30,7 @@ import { DerivationView } from "./run/derivationView";
 import { LiveResults } from "./run/liveResults";
 import { ExpectationTests } from "./run/expectationTests";
 import { VadalogHoverProvider } from "./vadalog/hover";
+import { VadalogQuickFixes } from "./vadalog/quickFixes";
 import { RunTargetStatus, runTargetOf } from "./run/runTargetStatus";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
@@ -102,7 +103,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   localRunner.derivations = derivations;
   const live = new LiveResults(context.extensionPath, vadalogIndex, localRunner, output);
   const expectations = new ExpectationTests(context.extensionPath, vadalogIndex, localRunner, live.onDidPin);
-  context.subscriptions.push(derivations, live, new VadalogHoverProvider(vadalogIndex, live), expectations);
+  context.subscriptions.push(derivations, live, new VadalogHoverProvider(vadalogIndex, live), expectations, new VadalogQuickFixes(vadalogIndex));
   const accountsView = new AccountsView(accounts);
   const onFoundry = () => accounts.active?.account.platform === "foundry";
   // Downloaded ontologies are a Prometheux thing: the Local view lists them on Prometheux accounts.

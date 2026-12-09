@@ -119,6 +119,11 @@ type. **Chart** on `connections` or `importance` ranks the hubs.
 | `typo_function.vada` | Yellow "Unknown function to_uper". Compare `as_date` in `engine_only.vada`, which is only blue. |
 | `annotation.vada` | Red on `@ouptut`: not an annotation. |
 
+Put the cursor on a squiggle and press Cmd/Ctrl+. for a fix: `Replace Salary with _` in
+`variables.vada`, `Change reprots_to to reports_to` in `typo_predicate.vada`, `Change to_uper to
+to_upper` in `typo_function.vada`, `Change @ouptut to @output` in `annotation.vada`; and on any rule,
+`Add @output(…)`.
+
 Hover any squiggle for the message; the **Problems** panel (Cmd+Shift+M) lists them all, with source
 `vadalog-lite`.
 

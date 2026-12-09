@@ -125,6 +125,10 @@ not on your PATH. Everything else works without it.
 - **Code completion**: annotations, aggregations, built-in and namespaced functions, graph
   primitives (`#TC`, `#CC`, `#PR`, …) and the predicates defined in the open file, following the
   Prometheux Vadalog grammar reference.
+- **Quick fixes** (Cmd/Ctrl+. or the lightbulb): replace a single-use variable with `_`; change a
+  predicate defined nowhere to the closest one that exists (everywhere in the file's code, not in
+  comments); change an unknown function or annotation to the closest real one; add `@output` for
+  a rule's predicate.
 - **Go to Definition** (F12, or Cmd/Ctrl+click) on a predicate: its rules, facts and `@bind`
   source in the open file, or in the workspace's other Vadalog files when the file doesn't define
   it (the concepts of a downloaded ontology). Works on files that don't parse yet, and from inside

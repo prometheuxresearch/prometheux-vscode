@@ -396,6 +396,46 @@ function liveTests() {
   });
 }
 
+function quickFixTests() {
+  const local = (u) => vscode.languages.getDiagnostics(u).filter((d) => d.source === "vadalog-lite");
+  async function fixAndCheck(file, line, title, expected) {
+    const document = await vscode.workspace.openTextDocument(uri(file));
+    await vscode.window.showTextDocument(document);
+    const at = new vscode.Range(line, 0, line, document.lineAt(line).text.length);
+    let actions = [];
+    await waitFor(async () => {
+      actions = (await vscode.commands.executeCommand("vscode.executeCodeActionProvider", document.uri, at)) ?? [];
+      return actions.some((a) => a.title === title);
+    }, `the action "${title}" in ${file}`);
+    const action = actions.find((a) => a.title === title);
+    assert.ok(await vscode.workspace.applyEdit(action.edit));
+    assert.strictEqual(document.getText(), expected);
+    return action;
+  }
+
+  test("a single-use variable becomes _ (the preferred fix)", async () => {
+    const action = await fixAndCheck("fix_single.vada", 1, "Replace Boss with _", "e(1, 2).\nlead(E) <- e(E, _).\n");
+    assert.strictEqual(action.isPreferred, true);
+  });
+
+  test("a misspelled predicate becomes the closest defined one, in code but not comments", async () => {
+    await fixAndCheck("fix_typo.vada", 2, "Change reahc to reach", 'e(1, 2).\nreach(X, Y) <- e(X, Y).\nchain(X) <- reach(X, _). % reahc is a typo\n@output("chain").\n');
+  });
+
+  test("an unknown function becomes the closest built-in", async () => {
+    await fixAndCheck("fix_fn.vada", 1, "Change to_uper to to_upper", 'e("a", 1).\nshout(U) <- e(X, _), U = to_upper(X).\n');
+  });
+
+  test("a misspelled annotation becomes the right one", async () => {
+    await fixAndCheck("fix_annotation.vada", 2, "Change @ouptut to @output", 'e(1, 2).\nr(X) <- e(X, _).\n@output("r").\n');
+  });
+
+  test("a rule without @output gets one", async () => {
+    // fix_single.vada's rule (fixed above) has no @output yet.
+    await fixAndCheck("fix_single.vada", 1, 'Add @output("lead")', 'e(1, 2).\nlead(E) <- e(E, _).\n@output("lead").\n');
+  });
+}
+
 exports.run = () => {
   const mocha = new Mocha({ ui: "tdd", timeout: 60_000, color: true });
   mocha.suite.emit("pre-require", global, "suite", mocha);
@@ -403,6 +443,7 @@ exports.run = () => {
   suite("Local Vadalog check", localCheckTests);
   suite("Run Locally", localRunTests);
   suite("Live results", liveTests);
+  suite("Quick fixes", quickFixTests);
   return new Promise((resolve, reject) => {
     mocha.run((failures) => (failures ? reject(new Error(`${failures} test(s) failed`)) : resolve()));
   });
