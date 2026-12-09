@@ -132,8 +132,18 @@ function runtimeParams(text: string): string[] {
   return [...used].filter((name) => !declared.has(name)).flatMap((name) => ["--param", `${name}=0`]);
 }
 
-/** Check `text` with vlite. Throws VliteUnavailable when vlite can't be used. */
-export async function checkProgram(bin: string, text: string, signal?: AbortSignal): Promise<Finding[]> {
+/**
+ * Check `text` with vlite. Throws VliteUnavailable when vlite can't be used. `withFiles`, when
+ * given, returns `text` together with the workspace files it uses (with `text` first, on the same
+ * lines): the semantic check runs on that, so what other files define is known, and only findings
+ * on `text`'s own lines are kept.
+ */
+export async function checkProgram(
+  bin: string,
+  text: string,
+  signal?: AbortSignal,
+  withFiles?: () => Promise<string>,
+): Promise<Finding[]> {
   const parsed = answer<ParseAnswer>(await runVlite(bin, ["parse", "-"], text, signal));
   if (!parsed.ok) return parsed.error ? [finding(parsed.error, "error")] : [];
 
@@ -155,13 +165,26 @@ export async function checkProgram(bin: string, text: string, signal?: AbortSign
   // vlite can't check rules that call a function it doesn't have; the parse findings stand.
   if (unknownFunction) return findings;
 
+  let program = text;
+  if (withFiles) {
+    try {
+      program = await withFiles();
+    } catch {
+      program = text; // the file alone, as before
+    }
+  }
+  const ownLines = text.split("\n").length;
+  const own = (f: Finding) => f.line <= ownLines;
   const checked = answer<CheckAnswer>(
-    await runVlite(bin, ["check", "-", "--no-data", "--all", "--json", ...runtimeParams(text)], text, signal),
+    await runVlite(bin, ["check", "-", "--no-data", "--all", "--json", ...runtimeParams(program)], program, signal),
   );
-  if (!checked.ok && checked.error) findings.push(finding(checked.error, "error"));
+  if (!checked.ok && checked.error) {
+    const f = finding(checked.error, "error");
+    if (own(f)) findings.push(f);
+  }
   for (const warning of checked.warnings ?? []) {
-    const f = warningFinding(text, warning);
-    if (f && !findings.some((g) => g.line === f.line && g.message === f.message)) findings.push(f);
+    const f = warningFinding(program, warning);
+    if (f && own(f) && !findings.some((g) => g.line === f.line && g.message === f.message)) findings.push(f);
   }
   return findings;
 }

@@ -84,3 +84,12 @@ test("runtime parameters without @param are not errors", withVlite, async () => 
 test("a missing binary is VliteUnavailable", async () => {
   await assert.rejects(checkProgram("/nonexistent/vlite", "a(1)."), VliteUnavailable);
 });
+
+test("checked with the files it uses: their predicates are known, and only this file's findings count", withVlite, async () => {
+  const text = 'fastest(X, Y, H) <- #ASP(link), X != Y.\n@output("fastest").\n';
+  const alone = await checkProgram(BIN, text);
+  assert.match(alone[0]?.message ?? "", /link is not defined/);
+  // With rail.vada's lines appended (as the editor assembles them), no error; a mistake there is not this file's.
+  const withRail = async () => `${text}\n\nlink("A", "B", 1.0).\nbroken(X) <- link(X).\n`;
+  assert.deepEqual(await checkProgram(BIN, text, undefined, withRail), []);
+});

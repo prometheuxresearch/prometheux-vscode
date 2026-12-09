@@ -110,6 +110,13 @@ function localCheckTests() {
     assert.strictEqual(unknown.message, "Unknown function frobnicate");
   });
 
+  test("a graph function over another file's predicate is not an error", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("graph_user.vada"));
+    await vscode.window.showTextDocument(document);
+    await sleep(1500);
+    assert.deepStrictEqual(local(document.uri).map((d) => d.message), []);
+  });
+
   test("a predicate defined in another file is not reported as always empty", async () => {
     const document = await vscode.workspace.openTextDocument(uri("uses_other.vada"));
     await vscode.window.showTextDocument(document);

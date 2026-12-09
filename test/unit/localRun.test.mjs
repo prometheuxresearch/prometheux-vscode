@@ -22,7 +22,7 @@ const withVlite = { skip: available ? false : "vlite with `parse` is not install
 
 // The editor tour as a workspace.
 const ROOT = new URL("../../samples/editor-tour/", import.meta.url).pathname;
-const tour = ["good", "broken", "ownership"].flatMap((dir) =>
+const tour = ["good", "broken", "ownership", "network"].flatMap((dir) =>
   readdirSync(join(ROOT, dir)).map((f) => ({ label: `${dir}/${f}`, path: join(ROOT, dir, f), text: readFileSync(join(ROOT, dir, f), "utf8") })),
 );
 const file = (label) => tour.find((f) => f.label === label);
@@ -134,4 +134,14 @@ test("ownership: the risk report, and a control chain unfolded through an aggreg
   const moneyOut = all.find((n) => n.predicate === "money_out");
   assert.equal(moneyOut.contributors_listed, false);
   assert.equal(moneyOut.contributions, 19);
+});
+
+test("network: the fastest London → Rome route, as the lines on it", withVlite, async () => {
+  const assembly = await assemble(BIN, file("network/analysis.vada"), async (name) => (await definers(name)).filter((f) => f.label.startsWith("network/")));
+  assert.deepEqual(assembly.included, ["network/rail.vada"]);
+  const run = await runLocal(BIN, assembly.program, 1000);
+  assert.deepEqual(
+    run.evaluation.resultSet.on_route.map((r) => `${r[0]}→${r[1]}`).sort(),
+    ["LON→PAR", "MIL→ROM", "PAR→ZRH", "ZRH→MIL"],
+  );
 });

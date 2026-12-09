@@ -201,6 +201,8 @@ function renderGraph(table: ResultTable, view: TableView, indices: number[], hos
   const near = new Set<number>(focus < 0 ? [] : [focus, ...graph.edges.filter(touches).flatMap((e) => [e.source, e.target])]);
   const chart = svg("svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", class: "px-graph", role: "img" });
   chart.append(svg("title", {}, `${table.name}: ${graph.nodes.length} nodes, ${graph.edges.length} edges`));
+  // Wide invisible strokes make the thin edges easy to hover.
+  chart.append(svg("style", {}, ".px-edge { pointer-events: stroke; }"));
   const defs = svg("defs");
   const marker = svg("marker", { id: "px-arrow", viewBox: "0 0 10 10", refX: 16, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" });
   marker.append(svg("path", { d: "M0,0 L10,5 L0,10 z", class: "px-arrow" }));
@@ -210,11 +212,13 @@ function renderGraph(table: ResultTable, view: TableView, indices: number[], hos
   for (const e of graph.edges) {
     const a = pos[e.source];
     const b = pos[e.target];
-    const line = svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: `px-edge${touches(e) ? "" : " px-faded"}`, "marker-end": "url(#px-arrow)" });
-    if (e.label) {
-      line.addEventListener("pointermove", (ev) => tip.show(ev, e.label, `${graph.nodes[e.source]} → ${graph.nodes[e.target]}`));
-      line.addEventListener("pointerleave", () => tip.hide());
-    }
+    const line = svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: `px-edge${touches(e) ? "" : " px-faded"}` });
+    if (!e.twoWay) line.setAttribute("marker-end", "url(#px-arrow)");
+    const arrow = e.twoWay ? "↔" : "→";
+    line.addEventListener("pointermove", (ev) =>
+      tip.show(ev, e.label || `${graph.nodes[e.source]} ${arrow} ${graph.nodes[e.target]}`, `${graph.nodes[e.source]} ${arrow} ${graph.nodes[e.target]}`),
+    );
+    line.addEventListener("pointerleave", () => tip.hide());
     chart.append(line);
   }
   graph.nodes.forEach((name, i) => {

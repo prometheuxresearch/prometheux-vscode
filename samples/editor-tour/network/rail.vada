@@ -1,0 +1,20 @@
+% A European rail network: 21 cities, 32 lines, travel time in hours. Every line runs both ways.
+% Results → Graph on `link` draws the whole network; analysis.vada builds on it.
+
+rail("LON", "PAR", 2.3). rail("LON", "BRU", 2.0). rail("PAR", "BRU", 1.4).
+rail("BRU", "AMS", 1.9). rail("BRU", "CGN", 1.8). rail("AMS", "CGN", 2.6).
+rail("CGN", "FRA", 1.1). rail("AMS", "HAM", 5.2). rail("HAM", "BER", 1.8).
+rail("HAM", "CPH", 4.7). rail("CPH", "STO", 5.2). rail("BER", "CPH", 7.0).
+rail("BER", "PRG", 4.3). rail("PRG", "VIE", 4.0). rail("VIE", "BUD", 2.7).
+rail("PRG", "BUD", 6.5). rail("VIE", "MUN", 4.0). rail("MUN", "FRA", 3.2).
+rail("FRA", "BER", 4.0). rail("MUN", "ZRH", 3.5). rail("ZRH", "FRA", 4.0).
+rail("ZRH", "MIL", 3.3). rail("ZRH", "PAR", 4.0). rail("PAR", "FRA", 3.8).
+rail("PAR", "LYO", 2.0). rail("LYO", "MRS", 1.7). rail("MRS", "BCN", 4.3).
+rail("PAR", "BCN", 6.5). rail("BCN", "MAD", 2.5). rail("LYO", "MIL", 6.0).
+rail("MIL", "ROM", 3.0). rail("MIL", "VIE", 7.5).
+
+% Every line both ways.
+link(X, Y, H) <- rail(X, Y, H).
+link(Y, X, H) <- rail(X, Y, H).
+
+city(C) <- link(C, _, _).

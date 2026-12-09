@@ -49,9 +49,19 @@ test("graph: the first two columns are nodes, the rest labels the edge; the layo
   assert.ok(!x.isGraph({ name: "f", columns: ["A", "B"], types: ["DOUBLE", "STRING"], rows: [[1.5, "a"]] }));
   const g = x.graphData(price, [0, 1, 2]);
   assert.deepEqual(g.nodes, ["LON", "ROM", "PAR", "AMS", "BER"]);
-  assert.deepEqual(g.edges[0], { source: 0, target: 1, label: "210", row: 0 });
+  assert.deepEqual(g.edges[0], { source: 0, target: 1, label: "210", row: 0, twoWay: false });
   const pos = x.layout(g, 600, 300);
   assert.equal(pos.length, 5);
-  assert.ok(pos.every((p) => p.x >= 30 && p.x <= 570 && p.y >= 20 && p.y <= 280));
+  assert.ok(pos.every((p) => p.x >= 30 && p.x <= 530 && p.y >= 20 && p.y <= 280), "room for labels on the right");
   assert.deepEqual(x.layout(g, 600, 300), pos, "deterministic");
+});
+
+test("graph: opposite edges with the same label are one two-way edge", () => {
+  const rail = { name: "link", columns: ["X", "Y", "H"], types: ["STRING", "STRING", "DOUBLE"], rows: [["A", "B", 2], ["B", "A", 2], ["B", "C", 1], ["C", "B", 3]] };
+  const g = x.graphData(rail, [0, 1, 2, 3]);
+  assert.deepEqual(g.edges.map((e) => [g.nodes[e.source], g.nodes[e.target], e.label, e.twoWay]), [
+    ["A", "B", "2", true],
+    ["B", "C", "1", false],
+    ["C", "B", "3", false],
+  ]);
 });

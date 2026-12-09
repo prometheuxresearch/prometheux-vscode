@@ -11,6 +11,7 @@ import { test } from "node:test";
 const require = createRequire(import.meta.url);
 const { checkProgram } = require("../../out/unit/localCheck.cjs");
 const { predicateDefinitions, definitionsOf } = require("../../out/unit/symbols.cjs");
+const { assemble } = require("../../out/unit/localRun.cjs");
 
 const BIN = process.env.VLITE_BIN || "vlite";
 let available = true;
@@ -22,12 +23,19 @@ try {
 const withVlite = { skip: available ? false : "vlite with `parse` is not installed" };
 
 const ROOT = new URL("../../samples/editor-tour/", import.meta.url).pathname;
-const files = ["good", "broken", "ownership"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((f) => `${dir}/${f}`));
+const files = ["good", "broken", "ownership", "network"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((f) => `${dir}/${f}`));
 const text = Object.fromEntries(files.map((f) => [f, readFileSync(join(ROOT, f), "utf8")]));
 const defined = Object.fromEntries(files.map((f) => [f, new Set(predicateDefinitions(text[f]).map((d) => d.name))]));
 
 async function findings(file) {
-  const all = await checkProgram(BIN, text[file]);
+  // As the editor does it: checked with the tour files it uses.
+  const withFiles = async () => {
+    const entry = { label: file, path: join(ROOT, file), text: text[file] };
+    const definers = async (name) =>
+      files.filter((f) => f !== file && defined[f].has(name)).map((f) => ({ label: f, path: join(ROOT, f), text: text[f] }));
+    return (await assemble(BIN, entry, definers)).program;
+  };
+  const all = await checkProgram(BIN, text[file], undefined, withFiles);
   return all
     .filter((f) => !f.emptyPredicate || !files.some((g) => g !== file && defined[g].has(f.emptyPredicate)))
     .map((f) => ({ at: `${f.severity} ${f.line}:${f.col}`, text: f.unknownFunction ?? f.message }));
@@ -64,6 +72,8 @@ const EXPECTED = {
   "ownership/control.vada": [],
   "ownership/flows.vada": [],
   "ownership/risk.vada": [],
+  "network/rail.vada": [],
+  "network/analysis.vada": [],
 };
 
 test("every tour file is listed here", () => {

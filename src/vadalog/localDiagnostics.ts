@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import { isDialectFunction } from "./completion";
 import { checkProgram, type Finding, VliteUnavailable } from "./localCheck";
 import type { WorkspaceIndex } from "./workspaceIndex";
+import { assemble, type SourceFile } from "../run/localRun";
 
 const LANGUAGE_ID = "vadalog";
 const DELAY_MS = 250;
@@ -115,7 +116,19 @@ export class LocalVadalogCheck implements vscode.Disposable {
   private async check(document: vscode.TextDocument, signal: AbortSignal): Promise<void> {
     const version = document.version;
     try {
-      let findings = await checkProgram(vliteBinary(this.extensionPath), document.getText(), signal);
+      const bin = vliteBinary(this.extensionPath);
+      // Checked with the workspace files it uses, so what they define (a graph function's input,
+      // a predicate's arity) is known; only this file's findings are kept.
+      const withFiles = async () => {
+        if (document.uri.scheme !== "file") return document.getText();
+        const entry: SourceFile = { label: document.uri.fsPath, path: document.uri.fsPath, text: document.getText() };
+        const definers = async (name: string): Promise<SourceFile[]> =>
+          (await this.index.files(document.uri))
+            .filter((f) => f.uri.scheme === "file" && f.definitions.some((d) => d.name === name))
+            .map((f) => ({ label: f.uri.fsPath, path: f.uri.fsPath, text: f.text }));
+        return (await assemble(bin, entry, definers, signal)).program;
+      };
+      let findings = await checkProgram(bin, document.getText(), signal, withFiles);
       // Checked one file at a time: a predicate another file defines is not empty.
       const empty = findings.flatMap((f) => (f.emptyPredicate ? [f.emptyPredicate] : []));
       if (empty.length) {

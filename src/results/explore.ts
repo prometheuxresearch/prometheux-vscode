@@ -124,7 +124,8 @@ export function isGraph(table: ResultTable): boolean {
 
 export interface GraphData {
   nodes: string[];
-  edges: { source: number; target: number; label: string; row: number }[];
+  /** `twoWay`: the reverse edge with the same label exists too; it is drawn once, without arrows. */
+  edges: { source: number; target: number; label: string; row: number; twoWay: boolean }[];
 }
 
 /** Nodes are the values of the first two columns; each row is an edge, labelled with the rest. */
@@ -135,9 +136,17 @@ export function graphData(table: ResultTable, rows: number[]): GraphData {
     if (!ids.has(key)) ids.set(key, ids.size);
     return ids.get(key) as number;
   };
-  const edges = rows.map((i) => {
+  const all = rows.map((i) => {
     const r = table.rows[i];
-    return { source: node(r[0]), target: node(r[1]), label: r.slice(2).map(cellText).join(", "), row: i };
+    return { source: node(r[0]), target: node(r[1]), label: r.slice(2).map(cellText).join(", "), row: i, twoWay: false };
+  });
+  // A pair of opposite edges with the same label is one two-way edge.
+  const key = (s: number, t: number, label: string) => `${s}\u0000${t}\u0000${label}`;
+  const present = new Set(all.map((e) => key(e.source, e.target, e.label)));
+  const edges = all.filter((e) => {
+    if (e.source === e.target || !present.has(key(e.target, e.source, e.label))) return true;
+    e.twoWay = true;
+    return e.source < e.target; // keep one of the two
   });
   return { nodes: [...ids.keys()], edges };
 }
@@ -184,7 +193,8 @@ export function layout(graph: GraphData, width: number, height: number, iteratio
     }
     for (let i = 0; i < n; i++) {
       const d = Math.max(Math.hypot(disp[i].x, disp[i].y), 0.01);
-      pos[i].x = Math.min(width - 30, Math.max(30, pos[i].x + (disp[i].x / d) * Math.min(d, temperature)));
+      // Room on the right for the node's label.
+      pos[i].x = Math.min(width - 70, Math.max(30, pos[i].x + (disp[i].x / d) * Math.min(d, temperature)));
       pos[i].y = Math.min(height - 20, Math.max(20, pos[i].y + (disp[i].y / d) * Math.min(d, temperature)));
     }
     temperature *= 0.97;

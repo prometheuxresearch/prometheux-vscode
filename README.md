@@ -177,7 +177,7 @@ not on your PATH. Everything else works without it.
   machine list with live status, pick one, or start / stop machines from the list. Before a run,
   a stopped machine is offered to start. Hidden on platforms without compute pools (e.g. local
   development).
-- **Checked while you type**, locally and without an account, by
+- **Checked while you type**, together with the workspace files the file uses, locally and without an account, by
   [vadalog-lite](https://github.com/prometheuxresearch/vadalog-lite) (`vlite`): syntax errors,
   predicates used with different arities, unbound head variables, variables used once,
   predicates that are always empty. It reads no data. What only the engine runs (connectors such

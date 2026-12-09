@@ -43,6 +43,9 @@ writeFileSync(
 );
 // Why is this empty: account (data.vada) has rows, the filter removes them all.
 writeFileSync(join(workspace, "empty_case.vada"), 'huge(X) <- account(X, B), B > 100000.\n@output("huge").\n');
+// A graph function over a predicate another file defines.
+writeFileSync(join(workspace, "edges.vada"), "e2(1, 2, 1.0). e2(2, 3, 1.0).\n");
+writeFileSync(join(workspace, "graph_user.vada"), 'far(X, Y, H) <- #ASP(e2), X != Y.\n@output("far").\n');
 // Uses high_value from concepts/ and an undefined predicate.
 writeFileSync(join(workspace, "uses_other.vada"), 'vip(X) <- high_value(X), missing(X).\n@output("vip").\n');
 

@@ -88,6 +88,17 @@ Run `risk.vada` (each run takes about 30 ms). Six sanctioned owners, Gregory Ram
 Aggregates list what they were computed from when that's exact; `money_out`, which joins two
 inputs, shows its count only ("not listed").
 
+## `network/`: a rail network to look at
+
+`rail.vada`: 21 European cities, 32 lines (both ways) with travel times. `analysis.vada` builds on it:
+the fastest time between any two cities (`#ASP`), cities one change apart, hubs, PageRank, and the
+lines on the fastest route between two cities.
+
+Open `rail.vada`, click the `link` lens, then **Graph**: the network as a map; click PAR to see its
+lines. In `analysis.vada`, **Graph** on `on_route` draws the fastest London → Rome route (LON → PAR →
+ZRH → MIL → ROM, 12.6 h); change `@param("to", "ROM")` to `"STO"` and watch the route redraw as you
+type. **Chart** on `connections` or `importance` ranks the hubs.
+
 ## `broken/`: one mistake per file
 
 | File | Expect |

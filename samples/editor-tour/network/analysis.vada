@@ -1,0 +1,31 @@
+% What the rail network can do, built on rail.vada. Try the Graph view on `link`,
+% `one_change` and `on_route`, and the Chart view on `connections` and `importance`.
+
+% The fastest time between any two cities (all shortest paths), without round trips.
+fastest(X, Y, H) <- #ASP(link), X != Y.
+
+% Cities you can reach with exactly one change (and not directly).
+one_change(X, Z) <- link(X, Y, _), link(Y, Z, _), X != Z, ~link(X, Z, _).
+
+% Hubs: how many direct lines each city has, and the cities with at least 4.
+connections(C, N) <- link(C, D, _), N = mcount(D, <D>).
+hub(C) <- connections(C, N), N >= 4.
+
+% How central each city is (PageRank over the lines).
+line(X, Y) <- link(X, Y, _).
+importance(C, R) <- #PR(line).
+
+% The fastest route between two cities, as the lines on it: a line X→Y is on it when
+% (from → X) + (X → Y) + (Y → to) adds up to the fastest from → to. Change the params and watch.
+@param("from", "LON").
+@param("to", "ROM").
+dist(X, Y, H) <- fastest(X, Y, H).
+dist(X, X, 0.0) <- city(X).
+on_route(X, Y, H) <-
+    fastest(${from}, ${to}, Best), dist(${from}, X, A), link(X, Y, H), dist(Y, ${to}, B),
+    math:round(A + H + B, 2) == math:round(Best, 2).
+
+% Trips that take more than 12 hours even on the fastest route.
+long_trip(X, Y, H) <- fastest(X, Y, H), H > 12.0.
+
+@output("on_route").
