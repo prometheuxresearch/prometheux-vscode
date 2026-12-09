@@ -41,9 +41,11 @@ export function targetFor(relativePath: string, rules: Record<string, unknown>, 
   return best ? { target: best.target, rule: best.rule } : { target: fallback };
 }
 
-/** The folder rule for a file: "a/b/c.vada" → "a/b/**", "c.vada" → "**". */
-export function folderRule(relativePath: string): string {
-  const path = relativePath.replace(/\\/g, "/");
-  const slash = path.lastIndexOf("/");
-  return slash < 0 ? "**" : `${path.slice(0, slash)}/**`;
+/** The rules for a file's enclosing folders, innermost first: "a/b/c.vada" → ["a/b/**", "a/**"]. */
+export function folderRules(relativePath: string): string[] {
+  const parts = relativePath.replace(/\\/g, "/").split("/").slice(0, -1);
+  return parts.map((_, i) => `${parts.slice(0, parts.length - i).join("/")}/**`);
 }
+
+/** The rule for every file of the workspace. */
+export const WORKSPACE_RULE = "**";

@@ -135,8 +135,8 @@ not on your PATH. Everything else works without it.
   asked for once and remembered, and nothing is written: `@output` binds are skipped. Local CSV
   binds are read; connectors and SQL/Cypher bodies need the engine (▶ Run).
 - **Local or platform, per file or folder**: ▶ Run follows each file's run target, shown in the
-  status bar (`$(zap) Local` / `$(cloud) Platform`). Click it to always run this file, or its
-  folder, locally or on the platform. The choices are rules in the workspace settings
+  status bar (`$(zap) Local` / `$(cloud) Platform`). Click it to always run this file, any folder
+  it sits in, or every file in the workspace, locally or on the platform. The choices are rules in the workspace settings
   (`prometheux.run.targets`, e.g. `{ "scratch/**": "local", "reports/monthly.vada": "platform" }`):
   an exact path beats a folder, the longest pattern wins, and `prometheux.run.defaultTarget` covers
   the rest. Platform concepts always run on the platform. A local run that meets what only the

@@ -3,7 +3,7 @@
 // The choices are rules in the workspace settings (`prometheux.run.targets`),
 // so they last and can be shared. Platform concepts always run on the platform.
 import * as vscode from "vscode";
-import { folderRule, type RunTarget, type TargetDecision, targetFor } from "./runTarget";
+import { folderRules, type RunTarget, type TargetDecision, targetFor, WORKSPACE_RULE } from "./runTarget";
 
 const SECTION = "prometheux";
 
@@ -61,38 +61,33 @@ export class RunTargetStatus implements vscode.Disposable {
     const config = vscode.workspace.getConfiguration(SECTION, target);
     const rules = { ...config.get<Record<string, RunTarget>>("run.targets", {}) };
     const file = vscode.workspace.asRelativePath(target, false);
-    const folder = folderRule(file);
     const current = runTargetOf(target);
-    const fallback = config.get<RunTarget>("run.defaultTarget", "platform");
 
-    type Pick = vscode.QuickPickItem & { apply: () => Promise<void> };
+    type Pick = vscode.QuickPickItem & { apply?: () => Promise<void> };
     const where = vscode.workspace.workspaceFolders ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
     const setRule = (key: string, value: RunTarget | undefined) => async () => {
       if (value) rules[key] = value;
       else delete rules[key];
       await config.update("run.targets", Object.keys(rules).length ? rules : undefined, where);
     };
-    const folderName = folder === "**" ? "the workspace" : `${folder.slice(0, -3)}/`;
-    const items: Pick[] = [
-      { label: "$(zap) Always run this file locally", description: file, apply: setRule(file, "local") },
-      { label: "$(cloud) Always run this file on the platform", description: file, apply: setRule(file, "platform") },
-      { label: `$(zap) Always run files in ${folderName} locally`, description: folder, apply: setRule(folder, "local") },
-      { label: `$(cloud) Always run files in ${folderName} on the platform`, description: folder, apply: setRule(folder, "platform") },
+    const pair = (scope: string, key: string): Pick[] => [
+      { label: `$(zap) Always run ${scope} locally`, description: key, apply: setRule(key, "local") },
+      { label: `$(cloud) Always run ${scope} on the platform`, description: key, apply: setRule(key, "platform") },
     ];
-    if (current.rule) {
-      items.push({ label: "$(discard) Remove the rule that applies", description: current.rule, apply: setRule(current.rule, undefined) });
+    const separator = (label: string): Pick => ({ label, kind: vscode.QuickPickItemKind.Separator });
+    const items: Pick[] = [separator("This file"), ...pair("this file", file)];
+    for (const folder of folderRules(file)) {
+      items.push(separator(`Folder ${folder.slice(0, -2)}`), ...pair(`every file in ${folder.slice(0, -2)}`, folder));
     }
-    const other: RunTarget = fallback === "local" ? "platform" : "local";
-    items.push({
-      label: `$(settings-gear) Default for files without a rule: ${describe(other)}`,
-      description: `now ${describe(fallback)}`,
-      apply: async () => config.update("run.defaultTarget", other, where),
-    });
+    items.push(separator("Workspace"), ...pair("every file in the workspace", WORKSPACE_RULE));
+    if (current.rule) {
+      items.push(separator(""), { label: "$(discard) Remove the rule that applies", description: current.rule, apply: setRule(current.rule, undefined) });
+    }
     const picked = await vscode.window.showQuickPick(items, {
       title: `▶ runs ${file} ${describe(current.target)}${current.rule ? ` (rule "${current.rule}")` : ""}`,
       placeHolder: "Where should ▶ run it?",
     });
-    if (!picked) return;
+    if (!picked?.apply) return;
     await picked.apply();
     this.refresh();
   }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-const { targetFor, folderRule } = createRequire(import.meta.url)("../../out/unit/runTarget.cjs");
+const { targetFor, folderRules, WORKSPACE_RULE } = createRequire(import.meta.url)("../../out/unit/runTarget.cjs");
 
 test("no rule: the default", () => {
   assert.deepEqual(targetFor("good/report.vada", {}, "platform"), { target: "platform" });
@@ -28,7 +28,9 @@ test("unknown targets are ignored", () => {
   assert.deepEqual(targetFor("x.vada", { "**": "cloud" }, "local"), { target: "local" });
 });
 
-test("folderRule", () => {
-  assert.equal(folderRule("good/sub/report.vada"), "good/sub/**");
-  assert.equal(folderRule("report.vada"), "**");
+test("folderRules: every enclosing folder, innermost first; the workspace rule covers everything", () => {
+  assert.deepEqual(folderRules("good/sub/report.vada"), ["good/sub/**", "good/**"]);
+  assert.deepEqual(folderRules("report.vada"), []);
+  assert.equal(targetFor("deep/er/x.vada", { [WORKSPACE_RULE]: "local" }, "platform").target, "local");
+  assert.equal(targetFor("x.vada", { [WORKSPACE_RULE]: "local" }, "platform").target, "local");
 });

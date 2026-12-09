@@ -149,9 +149,9 @@ function localRunTests() {
     const config = () => vscode.workspace.getConfiguration("prometheux");
     const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
     await vscode.window.showTextDocument(document);
-    // Pick "Always run files in the workspace locally" (local_run.vada sits at the root).
+    // Pick "Always run every file in the workspace locally".
     const originalPick = vscode.window.showQuickPick;
-    vscode.window.showQuickPick = async (items) => items.find((i) => /Always run files in .* locally/.test(i.label));
+    vscode.window.showQuickPick = async (items) => items.find((i) => /every file in the workspace locally/.test(i.label));
     try {
       await vscode.commands.executeCommand("prometheux.chooseRunTarget");
     } finally {
