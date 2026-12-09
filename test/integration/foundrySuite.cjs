@@ -91,13 +91,17 @@ function tests() {
     const restarted = new (api.accounts.constructor)(secrets, globalState, { get: () => undefined, update: async () => undefined });
     await Promise.all([restarted.reload(), restarted.reload(), restarted.reload()]);
     const legacy = restarted.all.filter((account) => account.url === "https://legacy.example/api");
-    assert.strictEqual(legacy.length, 1, JSON.stringify(restarted.all.map((a) => [a.name, a.url])));
+    assert.strictEqual(legacy.length, 1, JSON.stringify({
+      accounts: restarted.all.map((a) => [a.name, a.url]),
+      apiUrl: vscode.workspace.getConfiguration("prometheux").get("apiUrl") ?? null,
+      legacyToken: !!(await secrets.get("prometheux.token:https://legacy.example/api")),
+    }));
     assert.strictEqual(await restarted.token(legacy[0]), "legacy-token");
     // The Foundry sign-in matches the Globex (test) account added above: not added again.
     assert.strictEqual(restarted.all.filter((a) => a.source === "stored" && a.platform === "foundry").length, 1);
     await restarted.remove(legacy[0].id);
     restarted.dispose();
-    await vscode.workspace.fs.delete(settingsFile);
+    await vscode.workspace.fs.writeFile(settingsFile, new TextEncoder().encode("{}\n"));
     await api.accounts.reload();
   });
 
