@@ -83,7 +83,15 @@ export class LocalRunner {
       if (assembly.included.length) parts.push(`with ${assembly.included.join(", ")}`);
       if (run.truncated.length) parts.push(`first ${maxRows.toLocaleString()} rows of ${run.truncated.join(", ")}`);
       if (assembly.undefined.length) parts.push(`defined nowhere (empty): ${assembly.undefined.join(", ")}`);
-      await this.results.show({ type: "tables", title, subtitle: parts.join(" · "), tables });
+      if (!tables.length) {
+        // Nothing derived: say why instead of an empty panel.
+        const why = /@output\s*\(/.test(assembly.program)
+          ? "The @output predicates have no rows."
+          : "This file has no @output and its rules derive nothing (facts and inputs alone are not shown). Run a file that uses them.";
+        await this.results.show({ type: "tables", title, subtitle: `${parts.join(" · ")} · ${why}`, tables: [] });
+      } else {
+        await this.results.show({ type: "tables", title, subtitle: parts.join(" · "), tables });
+      }
 
       this.output.appendLine(`⚡ Ran ${title} locally in ${wall} ms (${plural(rows, "row")})`);
       for (const file of assembly.included) this.output.appendLine(`   with ${file}`);

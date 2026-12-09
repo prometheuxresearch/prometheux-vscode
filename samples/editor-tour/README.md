@@ -30,7 +30,7 @@ the others, so Cmd+click (or F12) moves between them.
 **Run it:** in `report.vada`, click ⚡ in the editor title (or Cmd/Ctrl+Alt+Enter). It pulls in
 `people.vada`, `org.vada` and `payroll.vada`, asks for `as_of` (any value, e.g. `2026-12-08`), and the
 Results panel shows four managers, Ada first with a team of 6 and 730,000 of payroll. ⚡ on
-`people.vada` (no `@output`) shows every predicate it defines.
+`org.vada` (no `@output`) shows every predicate its rules derive: `reports_to`, `manages`, `team_size`.
 
 Then break something in a good file and watch the squiggle follow you, e.g. delete a `)` or rename a
 variable in one place only. Undo and it clears.
