@@ -1,5 +1,5 @@
 {
-  "_comment": "Regenerate from the repo root with agent-tools' fakegen: python3 -m fakegen generate samples/editor-tour/data/ownership/spec.json (same seed, same files).",
+  "_comment": "Generated with agent-tools' fakegen (seed 2026: same spec, same files). To regenerate, run fakegen from its own folder with this spec and output_dir set to the absolute path of this folder.",
   "seed": 2026,
   "output_dir": "samples/editor-tour/data/ownership",
   "tables": [
