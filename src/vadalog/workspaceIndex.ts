@@ -15,6 +15,7 @@ export interface Lines {
 
 export interface IndexedFile {
   uri: vscode.Uri;
+  text: string;
   lines: Lines;
   definitions: Definition[];
 }
@@ -73,7 +74,8 @@ export class WorkspaceIndex implements vscode.Disposable {
       if (except && uri.toString() === except.toString()) continue;
       const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
       if (open) {
-        out.push({ uri, lines: open, definitions: predicateDefinitions(open.getText()) });
+        const text = open.getText();
+        out.push({ uri, text, lines: open, definitions: predicateDefinitions(text) });
         continue;
       }
       const file = await this.read(uri);
@@ -99,7 +101,7 @@ export class WorkspaceIndex implements vscode.Disposable {
     if (cached) return cached;
     try {
       const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-      const file = { uri, lines: lineIndex(text), definitions: predicateDefinitions(text) };
+      const file = { uri, text, lines: lineIndex(text), definitions: predicateDefinitions(text) };
       this.closed.set(key, file);
       return file;
     } catch {

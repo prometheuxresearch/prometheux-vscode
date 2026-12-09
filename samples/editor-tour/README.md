@@ -27,6 +27,11 @@ the others, so Cmd+click (or F12) moves between them.
 | `report.vada` | One rule reading four predicates from three files. Cmd+click each: `employee` → the `@bind`, `works_in` → the facts, `team_size` → `org.vada`, `payroll_under` → `payroll.vada`. Cmd+hover shows the definition without leaving the file. |
 | `engine_only.vada` | Valid on the engine, not runnable locally: blue information on the iceberg `@bind`, the SQL body and `as_date`. `@model` gets nothing. |
 
+**Run it:** in `report.vada`, click ⚡ in the editor title (or Cmd/Ctrl+Alt+Enter). It pulls in
+`people.vada`, `org.vada` and `payroll.vada`, asks for `as_of` (any value, e.g. `2026-12-08`), and the
+Results panel shows four managers, Ada first with a team of 6 and 730,000 of payroll. ⚡ on
+`people.vada` (no `@output`) shows every predicate it defines.
+
 Then break something in a good file and watch the squiggle follow you, e.g. delete a `)` or rename a
 variable in one place only. Undo and it clears.
 

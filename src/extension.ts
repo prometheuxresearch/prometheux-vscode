@@ -25,6 +25,7 @@ import { registerVadalogCompletion } from "./vadalog/completion";
 import { LocalVadalogCheck } from "./vadalog/localDiagnostics";
 import { VadalogDefinitionProvider } from "./vadalog/definitions";
 import { WorkspaceIndex } from "./vadalog/workspaceIndex";
+import { LocalRunner } from "./run/localRunner";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
 import { registerOsdkBindCompletion } from "./vadalog/osdkCompletion";
@@ -81,6 +82,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   runner.prepareProgram = (uri, text) => prepareProgram(uri, text, local, output);
   const sync = new LocalSync(connections, store, local, output);
   const validator = new PlatformValidator(connections, store);
+  const vadalogIndex = new WorkspaceIndex();
+  const localRunner = new LocalRunner(context.extensionPath, vadalogIndex, results, output, context.workspaceState);
   const accountsView = new AccountsView(accounts);
   const onFoundry = () => accounts.active?.account.platform === "foundry";
   // Downloaded ontologies are a Prometheux thing: the Local view lists them on Prometheux accounts.
@@ -305,6 +308,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       await runner.runConcept(concept);
     }),
     command("prometheux.run", () => runner.runActiveEditor()),
+    // From the editor (title button, Cmd/Ctrl+Alt+Enter) or the Local view.
+    command("prometheux.runLocally", (target?: Runnable) => localRunner.run(target ? runnableUri(target) : undefined)),
     command("prometheux.showResults", async (item?: ConceptItem) => {
       if (!item) return;
       const title = `${item.concept.predicate_name} · ${await store.ontologyName(item.ontologyId)}`;
@@ -396,7 +401,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
   registerVadalogCompletion(context);
   registerOsdkBindCompletion(context);
-  const vadalogIndex = new WorkspaceIndex();
   context.subscriptions.push(
     vadalogIndex,
     new LocalVadalogCheck(context.extensionPath, output, vadalogIndex),

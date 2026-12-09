@@ -129,8 +129,13 @@ not on your PATH. Everything else works without it.
   source in the open file, or in the workspace's other Vadalog files when the file doesn't define
   it (the concepts of a downloaded ontology). Works on files that don't parse yet, and from inside
   annotation strings such as `@output("reach")`.
-- **Try both** with [`samples/editor-tour`](samples/editor-tour/README.md): good files that build on
-  each other, and broken ones with one mistake each.
+- **Run Locally** (⚡ in the editor title, Cmd/Ctrl+Alt+Enter): runs the file on vadalog-lite in
+  milliseconds, no account or compute, rows in the Results panel. Workspace files that define
+  predicates the file uses are pulled in (their `@output`s left out), runtime `${parameters}` are
+  asked for once and remembered, and nothing is written: `@output` binds are skipped. Local CSV
+  binds are read; connectors and SQL/Cypher bodies need the engine (▶ Run).
+- **Try it all** with [`samples/editor-tour`](samples/editor-tour/README.md): good files that build
+  on each other, and broken ones with one mistake each.
 - **Foundry osdk binds**: in a workspace with a Foundry ontology (the `ontology-metadata.json`
   that `foundry generate-osdk` writes under `osdk-output/`), the target of
   `@bind("…", "osdk", "…", "")` completes with its object types and actions. Choosing one writes

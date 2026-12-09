@@ -289,6 +289,12 @@
         "title": "Run Vadalog",
         "category": "Prometheux",
         "icon": "$(play)"
+      },
+      {
+        "command": "prometheux.runLocally",
+        "title": "Run Locally (vadalog-lite)",
+        "category": "Prometheux",
+        "icon": "$(zap)"
       }
     ],
     "menus": {
@@ -459,12 +465,22 @@
           "command": "prometheux.runFiles",
           "when": "view == prometheux.local && (viewItem == localFile.vadalog || viewItem == localFolder)",
           "group": "1_run@1"
+        },
+        {
+          "command": "prometheux.runLocally",
+          "when": "view == prometheux.local && viewItem == localFile.vadalog",
+          "group": "1_run@2"
         }
       ],
       "editor/title": [
         {
           "command": "prometheux.run",
           "when": "resourceLangId == vadalog || resourceScheme == prometheux",
+          "group": "navigation"
+        },
+        {
+          "command": "prometheux.runLocally",
+          "when": "resourceLangId == vadalog && resourceScheme == file",
           "group": "navigation"
         }
       ],
@@ -504,6 +520,10 @@
         {
           "command": "prometheux.runFiles",
           "when": "editorLangId == vadalog"
+        },
+        {
+          "command": "prometheux.runLocally",
+          "when": "editorLangId == vadalog"
         }
       ]
     },
@@ -513,6 +533,12 @@
         "mac": "cmd+shift+enter",
         "command": "prometheux.run",
         "when": "editorTextFocus && (editorLangId == vadalog || resourceScheme == prometheux)"
+      },
+      {
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter",
+        "command": "prometheux.runLocally",
+        "when": "editorTextFocus && editorLangId == vadalog && resourceScheme == file"
       }
     ],
     "languages": [
@@ -758,7 +784,7 @@
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
     "test:language": "npm run build && node test/integration/runLanguageTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/symbols.ts --bundle --platform=node --format=cjs --outfile=out/unit/symbols.cjs --log-level=warning && esbuild src/vadalog/localCheck.ts --bundle --platform=node --format=cjs --outfile=out/unit/localCheck.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/symbols.ts --bundle --platform=node --format=cjs --outfile=out/unit/symbols.cjs --log-level=warning && esbuild src/vadalog/localCheck.ts --bundle --platform=node --format=cjs --outfile=out/unit/localCheck.cjs --log-level=warning && esbuild src/run/localRun.ts --bundle --platform=node --format=cjs --outfile=out/unit/localRun.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

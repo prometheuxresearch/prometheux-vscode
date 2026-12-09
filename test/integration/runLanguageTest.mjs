@@ -35,6 +35,12 @@ writeFileSync(
     "",
   ].join("\n"),
 );
+// Local run: uses high_value from concepts/ (which reads account facts from data.vada), and a runtime parameter.
+writeFileSync(join(workspace, "data.vada"), "account(1, 500). account(2, 5000). account(3, 9000).\n");
+writeFileSync(
+  join(workspace, "local_run.vada"),
+  'rich(X, B) <- high_value(X), account(X, B), B > ${floor}.\n@output("rich").\n',
+);
 // Uses high_value from concepts/ and an undefined predicate.
 writeFileSync(join(workspace, "uses_other.vada"), 'vip(X) <- high_value(X), missing(X).\n@output("vip").\n');
 

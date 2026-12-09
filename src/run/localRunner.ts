@@ -1,0 +1,111 @@
+// "Run Locally": the open Vadalog file on vadalog-lite, results in the Results
+// panel. See localRun.ts for what gets run.
+import * as vscode from "vscode";
+import { tablesFromEvaluation } from "../results/model";
+import type { ResultsView } from "../resultsView";
+import { VliteUnavailable } from "../vadalog/localCheck";
+import { vliteBinary } from "../vadalog/localDiagnostics";
+import type { WorkspaceIndex } from "../vadalog/workspaceIndex";
+import { assemble, LocalRunError, missingParams, runLocal, type SourceFile } from "./localRun";
+
+const LABEL = "vadalog-lite (local)";
+
+function plural(n: number, word: string): string {
+  return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+}
+
+export class LocalRunner {
+  private running: AbortController | undefined;
+
+  constructor(
+    private readonly extensionPath: string,
+    private readonly index: WorkspaceIndex,
+    private readonly results: ResultsView,
+    private readonly output: vscode.OutputChannel,
+    /** Remembers the last value of each `${param}` in this workspace. */
+    private readonly state: vscode.Memento,
+  ) {}
+
+  /** A value for each runtime parameter, asked for once and prefilled next time; undefined if cancelled. */
+  private async askParams(names: string[]): Promise<Record<string, string> | undefined> {
+    const saved = this.state.get<Record<string, string>>("prometheux.localRun.params", {});
+    const values: Record<string, string> = {};
+    for (const name of names) {
+      const value = await vscode.window.showInputBox({
+        title: "Run Locally",
+        prompt: `Value for \${${name}} (a number, #T / #F, or text)`,
+        value: saved[name] ?? "",
+        ignoreFocusOut: true,
+      });
+      if (value === undefined) return undefined;
+      values[name] = value;
+    }
+    await this.state.update("prometheux.localRun.params", { ...saved, ...values });
+    return values;
+  }
+
+  async run(uri?: vscode.Uri): Promise<void> {
+    const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+    const document = target && (await vscode.workspace.openTextDocument(target));
+    if (!document || document.languageId !== "vadalog") {
+      vscode.window.showInformationMessage("Open a Vadalog file to run it locally.");
+      return;
+    }
+    this.running?.abort();
+    const abort = new AbortController();
+    this.running = abort;
+
+    const title = vscode.workspace.asRelativePath(document.uri);
+    const bin = vliteBinary(this.extensionPath);
+    const maxRows = vscode.workspace.getConfiguration("prometheux").get<number>("results.maxRows", 1000);
+    const entry: SourceFile = { label: title, path: document.uri.fsPath, text: document.getText() };
+    const definers = async (name: string): Promise<SourceFile[]> =>
+      (await this.index.files(document.uri))
+        .filter((file) => file.uri.scheme === "file" && file.definitions.some((d) => d.name === name))
+        .map((file) => ({ label: vscode.workspace.asRelativePath(file.uri), path: file.uri.fsPath, text: file.text }));
+
+    await this.results.show({ type: "loading", title });
+    try {
+      const started = Date.now();
+      const assembly = await assemble(bin, entry, definers, abort.signal);
+      const params = await this.askParams(missingParams(assembly.program));
+      if (!params) {
+        await this.results.show({ type: "error", title, message: "Run cancelled: a parameter had no value." });
+        return;
+      }
+      const run = await runLocal(bin, assembly.program, maxRows, abort.signal, params);
+      if (abort.signal.aborted) return;
+      const wall = Date.now() - started;
+
+      const tables = tablesFromEvaluation(run.evaluation);
+      const rows = Object.values(run.counts).reduce((a, b) => a + b, 0);
+      const parts = [`on ${LABEL}`, `${wall} ms`, plural(rows, "row")];
+      if (assembly.included.length) parts.push(`with ${assembly.included.join(", ")}`);
+      if (run.truncated.length) parts.push(`first ${maxRows.toLocaleString()} rows of ${run.truncated.join(", ")}`);
+      if (assembly.undefined.length) parts.push(`defined nowhere (empty): ${assembly.undefined.join(", ")}`);
+      await this.results.show({ type: "tables", title, subtitle: parts.join(" · "), tables });
+
+      this.output.appendLine(`⚡ Ran ${title} locally in ${wall} ms (${plural(rows, "row")})`);
+      for (const file of assembly.included) this.output.appendLine(`   with ${file}`);
+      for (const warning of run.warnings) this.output.appendLine(`   warning: ${warning}`);
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      if (error instanceof VliteUnavailable) {
+        const message = `Running locally needs vadalog-lite (vlite): ${error.message}. Install it or set prometheux.localCheck.vlitePath.`;
+        await this.results.show({ type: "error", title, message });
+        const choice = await vscode.window.showErrorMessage(message, "Open Settings");
+        if (choice) await vscode.commands.executeCommand("workbench.action.openSettings", "prometheux.localCheck.vlitePath");
+        return;
+      }
+      let message = error instanceof Error ? error.message : String(error);
+      // Positions inside the file itself (it comes first in the assembled program).
+      if (error instanceof LocalRunError && error.line && error.line <= document.lineCount) {
+        message = `line ${error.line}${error.col ? `, column ${error.col}` : ""}: ${message}`;
+      }
+      this.output.appendLine(`✖ ${title} (local): ${message}`);
+      await this.results.show({ type: "error", title, message: `${LABEL}: ${message}` });
+    } finally {
+      if (this.running === abort) this.running = undefined;
+    }
+  }
+}

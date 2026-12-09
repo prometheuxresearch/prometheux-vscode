@@ -121,11 +121,45 @@ function localCheckTests() {
   });
 }
 
+function localRunTests() {
+  let api;
+  suiteSetup(async () => {
+    api = await vscode.extensions.getExtension("prometheux.prometheux").activate();
+  });
+
+  test("Run Locally pulls in the defining files, asks for a parameter, shows the rows", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
+    await vscode.window.showTextDocument(document);
+    // Answer the ${floor} prompt.
+    const original = vscode.window.showInputBox;
+    vscode.window.showInputBox = async (options) => (options.prompt.includes("${floor}") ? "6000" : undefined);
+    try {
+      await vscode.commands.executeCommand("prometheux.runLocally");
+    } finally {
+      vscode.window.showInputBox = original;
+    }
+    const shown = await waitFor(() => (api.results.current?.type === "tables" ? api.results.current : undefined), "results");
+    assert.deepStrictEqual(shown.tables.map((t) => [t.name, t.rows]), [["rich", [[3, 9000]]]]);
+    assert.match(shown.subtitle, /vadalog-lite \(local\)/);
+    assert.match(shown.subtitle, /concepts\/high_value\.vada/);
+    assert.match(shown.subtitle, /data\.vada/);
+  });
+
+  test("a program error shows in the Results panel with its line", async () => {
+    const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: "a(1).\nb(X) <- a(X), Y = X / 0, Y > 1.\n@output(\"b\").\n" });
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("prometheux.runLocally");
+    const shown = await waitFor(() => (api.results.current?.type === "error" ? api.results.current : undefined), "an error");
+    assert.match(shown.message, /line 2.*division by zero/);
+  });
+}
+
 exports.run = () => {
   const mocha = new Mocha({ ui: "tdd", timeout: 60_000, color: true });
   mocha.suite.emit("pre-require", global, "suite", mocha);
   suite("Go to Definition", definitionTests);
   suite("Local Vadalog check", localCheckTests);
+  suite("Run Locally", localRunTests);
   return new Promise((resolve, reject) => {
     mocha.run((failures) => (failures ? reject(new Error(`${failures} test(s) failed`)) : resolve()));
   });

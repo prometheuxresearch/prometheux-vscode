@@ -9,6 +9,10 @@
   doesn't have show as information; an unknown function is a warning. Settings:
   `prometheux.localCheck.enabled`, `prometheux.localCheck.vlitePath`. Needs `vlite` on PATH for
   now (bundling it in the extension comes next).
+- **Run Locally** (⚡, Cmd/Ctrl+Alt+Enter): a Vadalog file on vadalog-lite in milliseconds, no
+  account or compute, results in the Results panel. Pulls in the workspace files that define the
+  predicates it uses, asks for runtime `${parameters}` once, reads local CSV binds and writes
+  nothing.
 - **Go to Definition for predicates** (F12, Cmd/Ctrl+click, Peek): jumps to the rules, facts and
   `@bind` that define the predicate under the cursor, in the open file first and otherwise in the
   workspace's other `.vada` / `.vadalog` files. A tolerant scan, so it works while the file is
