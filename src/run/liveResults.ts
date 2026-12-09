@@ -128,6 +128,10 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
   private changed(document: vscode.TextDocument): void {
     if (document.languageId !== "vadalog") return;
     this.schedule(document, DELAY_MS);
+    // Other visible files may use what this one defines (runs pull them in): they change with it.
+    for (const editor of vscode.window.visibleTextEditors) {
+      if (editor.document !== document) this.schedule(editor.document, DELAY_MS);
+    }
     // A scratch document runs against this file: it changes with it.
     for (const [scratchUri, base] of this.scratch) {
       if (base.toString() !== document.uri.toString()) continue;

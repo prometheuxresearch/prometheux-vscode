@@ -368,6 +368,19 @@ function liveTests() {
     await waitFor(async () => (await titles()).includes("$(pulse) reach · 1 row"), "back to the start");
   });
 
+  test("editing a file updates the live results of a visible file that uses it", async () => {
+    const user = await vscode.workspace.openTextDocument(uri("concepts/high_value.vada"));
+    await vscode.window.showTextDocument(user, vscode.ViewColumn.One);
+    const data = await vscode.workspace.openTextDocument(uri("data.vada"));
+    const dataEditor = await vscode.window.showTextDocument(data, vscode.ViewColumn.Two);
+    await waitFor(async () => (await lenses(user)).includes("$(pulse) high_value · 2 rows"), "high_value live");
+    await dataEditor.edit((e) => e.insert(new vscode.Position(0, 0), "account(4, 7000).\n"));
+    await waitFor(async () => (await lenses(user)).some((t) => t.startsWith("$(pulse) high_value · 3 rows")), "high_value after editing data.vada");
+    await dataEditor.edit((e) => e.delete(new vscode.Range(0, 0, 1, 0)));
+    await waitFor(async () => (await lenses(user)).some((t) => t.startsWith("$(pulse) high_value · 2 rows")), "high_value back");
+    await vscode.commands.executeCommand("workbench.action.closeEditorsInOtherGroups");
+  });
+
   test("the scratch console runs ad-hoc rules against the file, live", async () => {
     const base = await vscode.workspace.openTextDocument(uri("good.vada"));
     await vscode.window.showTextDocument(base);
