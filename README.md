@@ -140,6 +140,9 @@ not on your PATH. Everything else works without it.
   for a numeric column, largest first, value at the tip, hover for details) or **Graph** (the first
   two columns as nodes, each row an edge; click a node to focus on its edges). Colors follow the
   editor theme.
+- **Hover a predicate** anywhere (a rule head or body, an `@output("…")`): its live row count and
+  what changed since saved, its columns and first rows, links to show all rows or trace them through
+  its rules, and what defines it (rules, facts or an input), each a link to its line.
 - **Scratch console** (🧪 in the editor title): a side document whose rules run against everything
   the file derives, live, results in Results. Ask ad-hoc questions without touching the file.
 - **Run Locally** (⚡ in the editor title, Cmd/Ctrl+Alt+Enter): runs the file on vadalog-lite in

@@ -13,6 +13,8 @@
   (vadalog-lite in the background), with what your unsaved edits added and removed since the last
   save; click for the rows with the changes highlighted.
 - **Scratch console**: ad-hoc rules next to a file, run live against everything it derives.
+- **Hover a predicate** for its live rows (count, changes since saved, first rows, links to all rows
+  and to tracing them) and what defines it.
 - **The local check reads the files a file uses**: a predicate defined in another workspace file
   (a graph function's input, an arity) no longer shows a false error; only the file's own findings
   are reported.

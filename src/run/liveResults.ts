@@ -83,6 +83,33 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
     return settings().get<boolean>("enabled", true);
   }
 
+  /** A predicate's live rows for a document, with what changed since saved (for hovers). */
+  predicate(
+    uri: vscode.Uri,
+    name: string,
+  ): { count: number; rows: unknown[][]; columns: string[]; types?: string[]; change: string; ms: number; truncated: boolean } | undefined {
+    const state = this.states.get(uri.toString());
+    const latest = state?.latest;
+    if (!state || !latest || !(name in latest.counts)) return undefined;
+    return {
+      count: latest.counts[name],
+      rows: latest.rows[name] ?? [],
+      columns: latest.columns[name] ?? [],
+      types: latest.types[name],
+      change: this.scratch.has(uri.toString()) ? "" : this.change(state, name),
+      ms: latest.ms,
+      truncated: latest.truncated.has(name),
+    };
+  }
+
+  /** Why live results are missing for a document, if they are. */
+  status(uri: vscode.Uri): string | undefined {
+    const state = this.states.get(uri.toString());
+    if (!this.enabled()) return "live results are off (prometheux.live.enabled)";
+    if (!state) return "live results start when the file is shown";
+    return state.off ? `live results are off: ${state.off}` : state.problem ? `live results paused: ${state.problem}` : undefined;
+  }
+
   /** The results currently shown for a document (used by the integration tests). */
   current(uri: vscode.Uri): { counts: Record<string, number>; problem?: string; off?: string } | undefined {
     const state = this.states.get(uri.toString());

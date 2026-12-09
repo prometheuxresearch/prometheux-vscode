@@ -35,6 +35,9 @@ each). Lists over the row cap (`prometheux.results.maxRows`, 1,000) compare coun
 save to make it the new baseline. **Scratch:** click 🧪 in the editor title and type
 `sanctioned_ubo(P, C) <- ubo(P, C), person(P, _, _, 1).`: the answer shows in Results as you type.
 
+**Hover:** in `playground.vada` or `network/analysis.vada`, hover any predicate, even one in a rule
+body or an `@output`, for its rows and where it is defined, without clicking anything.
+
 **Explore:** click the `price` lens in `playground.vada` (or run any file), type `LON` in the filter,
 click the `P` header to sort, then **Chart** for the prices as bars and **Graph** for the routes as a
 network; click a city to focus on its connections.

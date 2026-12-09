@@ -93,7 +93,8 @@ function localCheckTests() {
     const [error] = await waitFor(() => (local(document.uri).length ? local(document.uri) : undefined), "an error after typing");
     assert.strictEqual(error.severity, vscode.DiagnosticSeverity.Error);
     assert.strictEqual(error.range.start.line, 1);
-    await vscode.commands.executeCommand("undo");
+    // Take the line out again (the undo command depends on focus, which recent VS Code versions move).
+    await editor.edit((edit) => edit.delete(new vscode.Range(1, 0, 2, 0)));
     await waitFor(() => local(document.uri).length === 0, "the error to clear after undo");
   });
 
@@ -294,8 +295,8 @@ function liveTests() {
     assert.deepStrictEqual(table.rows, [[2, 3], [1, 2]]);
     assert.deepStrictEqual(table.marks, ["added", null]);
     assert.strictEqual(table.note, "+1 since saved");
-    await vscode.commands.executeCommand("undo");
-    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the lens after undo");
+    await editor.edit((e) => e.delete(new vscode.Range(0, 0, 1, 0)));
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the lens after taking the edit out");
   });
 
   test("'since saved' compares with the file on disk: saving clears it", async () => {
@@ -310,6 +311,28 @@ function liveTests() {
     await editor.edit((e) => e.replace(new vscode.Range(0, 0, document.lineCount, 0), original));
     await document.save();
     await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the original file");
+  });
+
+  test("hovering a predicate shows its live rows and what defines it", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("good.vada"));
+    await vscode.window.showTextDocument(document);
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "live results");
+    const hover = async (line, needle) => {
+      const character = document.lineAt(line).text.indexOf(needle) + 1;
+      const hovers = await vscode.commands.executeCommand("vscode.executeHoverProvider", document.uri, new vscode.Position(line, character));
+      return hovers.flatMap((h) => h.contents.map((c) => (typeof c === "string" ? c : c.value))).join("\n");
+    };
+    // On the rule head: the rows, a link to all of them, and the rule.
+    const reach = await hover(1, "reach");
+    assert.match(reach, /\*\*reach\*\* · 1 row \*\(live\)\*/);
+    assert.match(reach, /\| X \| Y \|/);
+    assert.match(reach, /\| 1 \| 2 \|/);
+    assert.match(reach, /Show all rows/);
+    assert.match(reach, /Defined by 1 rule: \[good\.vada:2\]/);
+    // On a body atom whose predicate is facts.
+    assert.match(await hover(1, "e(X"), /Defined by 1 fact from \[good\.vada:1\]/);
+    // From inside @output("…").
+    assert.match(await hover(2, "reach"), /\*\*reach\*\* · 1 row/);
   });
 
   test("the scratch console runs ad-hoc rules against the file, live", async () => {
