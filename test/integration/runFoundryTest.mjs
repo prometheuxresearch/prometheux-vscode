@@ -53,6 +53,9 @@ write(
 write("ownership/controls.vada", 'own("c1", "c2", 0.6).\nown("c2", "c3", 0.4).\ncontrols(X, Y) <- own(X, Y, S), S > 0.5.\n@output("controls").\n');
 write("broken/no_output.vada", 'p(1).\nq(X) <- p(X).\n');
 write("syntax/missing_dot.vada", 'p(1)\nq(X) <- p(X).\n@output("q").\n');
+// The legacy-settings test rewrites this file. It must exist from the start: VS Code reloads the
+// folder's configuration again when .vscode/ appears, briefly without the settings just written.
+write(".vscode/settings.json", "{}\n");
 // The ontology osdk binds complete from, as `foundry generate-osdk` writes it.
 const string = { dataType: { type: "string" } };
 write(
