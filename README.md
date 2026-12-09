@@ -135,9 +135,14 @@ not on your PATH. Everything else works without it.
   asked for once and remembered, and nothing is written: `@output` binds are skipped. Local CSV
   binds are read; connectors and SQL/Cypher bodies need the engine (▶ Run).
 - **Why is this row here?** After a local run, hover a row in Results and click its **?**: the
-  **Why is this row here?** view (next to Results) shows how it was derived, step by step: each
+  **Why** view (next to Results) shows how it was derived, step by step: each
   rule, aggregate, fact and input row, with the file and line it comes from. Click a step to open
   it, in whichever workspace file it lives.
+- **Why is this empty?** On an empty table in Results, or by right-clicking a predicate in the
+  editor: for each rule that defines it, how many rows match after each step of its body, and the
+  step where that drops to zero (with how many the step matches on its own, to tell an empty input
+  from a join or filter that removes everything). A step whose predicate is itself empty is followed
+  down, so a typo three files away shows up.
 - **Local or platform, per file or folder**: ▶ Run follows each file's run target, shown in the
   status bar (`$(zap) Local` / `$(cloud) Platform`). Click it to always run this file, any folder
   it sits in, or every file in the workspace, locally or on the platform. The choices are rules in the workspace settings

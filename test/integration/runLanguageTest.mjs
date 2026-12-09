@@ -41,6 +41,8 @@ writeFileSync(
   join(workspace, "local_run.vada"),
   'rich(X, B) <- high_value(X), account(X, B), B > ${floor}.\n@output("rich").\n',
 );
+// Why is this empty: account (data.vada) has rows, the filter removes them all.
+writeFileSync(join(workspace, "empty_case.vada"), 'huge(X) <- account(X, B), B > 100000.\n@output("huge").\n');
 // Uses high_value from concepts/ and an undefined predicate.
 writeFileSync(join(workspace, "uses_other.vada"), 'vip(X) <- high_value(X), missing(X).\n@output("vip").\n');
 

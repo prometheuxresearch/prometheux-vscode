@@ -28,7 +28,10 @@ export type ResultsMessage =
   | { type: "error"; title: string; message: string };
 
 /** Messages the results webview sends back. */
-export type ResultsRequest = { type: "page"; page: number } | { type: "explain"; table: string; row: number };
+export type ResultsRequest =
+  | { type: "page"; page: number }
+  | { type: "explain"; table: string; row: number }
+  | { type: "whyEmpty"; table: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

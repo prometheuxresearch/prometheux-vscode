@@ -20,6 +20,8 @@ export const STYLES = `
 .px-results td.px-why { padding: 0 2px 0 4px; }
 .px-why button { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; font-weight: 600; padding: 0 4px; visibility: hidden; }
 .px-results tr:hover .px-why button, .px-why button:focus { visibility: visible; }
+.px-why-empty { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; padding: 0 0 0 8px; font: inherit; }
+.px-why-empty:hover { text-decoration: underline; }
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -34,12 +36,22 @@ function formatCell(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-export function renderTable(table: ResultTable, maxRows: number, onExplain?: (row: number) => void): HTMLElement {
+export function renderTable(
+  table: ResultTable,
+  maxRows: number,
+  onExplain?: (row: number) => void,
+  onWhyEmpty?: () => void,
+): HTMLElement {
   const wrapper = el("div");
   const shown = table.rows.slice(0, maxRows);
   const count = table.rows.length > maxRows ? `${maxRows} of ${table.rows.length} rows` : `${table.rows.length} rows`;
   const name = el("div", "px-table-name", `${table.name} `);
   name.append(el("span", "px-note", `(${count})`));
+  if (onWhyEmpty && table.rows.length === 0) {
+    const why = el("button", "px-why-empty", "Why is this empty?");
+    why.addEventListener("click", () => onWhyEmpty());
+    name.append(why);
+  }
   wrapper.append(name);
 
   const scroll = el("div", "px-scroll");
@@ -78,7 +90,12 @@ export function renderTable(table: ResultTable, maxRows: number, onExplain?: (ro
 export function renderMessage(
   root: HTMLElement,
   message: ResultsMessage,
-  options: { maxRows: number; onPage?: (page: number) => void; onExplain?: (table: string, row: number) => void },
+  options: {
+    maxRows: number;
+    onPage?: (page: number) => void;
+    onExplain?: (table: string, row: number) => void;
+    onWhyEmpty?: (table: string) => void;
+  },
 ): void {
   root.replaceChildren();
   root.className = "px-results";
@@ -97,8 +114,16 @@ export function renderMessage(
   if (message.subtitle) header.append(el("span", "px-subtitle", message.subtitle));
   if (!message.tables.length) root.append(el("div", "px-note", "No output predicates returned rows."));
   const onExplain = message.explainable ? options.onExplain : undefined;
+  const onWhyEmpty = message.explainable ? options.onWhyEmpty : undefined;
   for (const table of message.tables) {
-    root.append(renderTable(table, options.maxRows, onExplain && ((row) => onExplain(table.name, row))));
+    root.append(
+      renderTable(
+        table,
+        options.maxRows,
+        onExplain && ((row) => onExplain(table.name, row)),
+        onWhyEmpty && (() => onWhyEmpty(table.name)),
+      ),
+    );
   }
 
   const paging = message.paging;

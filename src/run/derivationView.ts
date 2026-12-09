@@ -1,12 +1,14 @@
-// "Why is this row here?": the derivation tree of a row from a local run,
-// next to the Results panel. Each step opens where it comes from: the rule's
-// line in its own file, the fact, or the input file.
+// The "Why" view next to the Results panel. It shows either why a row of a
+// local run is there (its derivation tree) or why a predicate has no rows
+// (each rule's steps with how many rows match after each one). Every node
+// that comes from a line of a file opens it there.
 import * as fs from "node:fs";
 import * as vscode from "vscode";
 import { predicateDefinitions } from "../vadalog/symbols";
 import { type ExplainNode, type SourceSpan, sourceOf } from "./localRun";
+import type { WhyEmpty } from "./whyEmpty";
 
-const ICONS: Record<ExplainNode["kind"], string> = {
+const EXPLAIN_ICONS: Record<ExplainNode["kind"], string> = {
   rule: "symbol-function",
   aggregate: "symbol-operator",
   graph: "type-hierarchy",
@@ -15,23 +17,32 @@ const ICONS: Record<ExplainNode["kind"], string> = {
   cycle: "debug-step-back",
 };
 
-interface Node {
-  explain: ExplainNode;
-  depth: number;
-}
-
 interface Place {
   label: string;
   uri: vscode.Uri;
   line: number;
 }
 
+/** One line of the view. */
+interface Node {
+  label: string;
+  description?: string;
+  tooltip?: vscode.MarkdownString;
+  icon: vscode.ThemeIcon;
+  place?: Place;
+  children: Node[];
+  depth: number;
+}
+
 const squash = (text: string) => text.replace(/\s+/g, "");
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Disposable {
   static readonly viewId = "prometheux.derivation";
   private root: Node | undefined;
   private sources: SourceSpan[] = [];
+  private shownExplain: ExplainNode | undefined;
+  private shownWhyEmpty: WhyEmpty | undefined;
   private readonly changed = new vscode.EventEmitter<Node | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly view: vscode.TreeView<Node>;
@@ -40,48 +51,83 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
     this.view = vscode.window.createTreeView(DerivationView.viewId, { treeDataProvider: this, showCollapseAll: true });
   }
 
-  /** The tree currently shown (used by the integration tests). */
+  /** The derivation tree currently shown (used by the integration tests). */
   get current(): ExplainNode | undefined {
-    return this.root?.explain;
+    return this.shownExplain;
   }
 
+  /** The "why empty" analysis currently shown (used by the integration tests). */
+  get currentWhyEmpty(): WhyEmpty | undefined {
+    return this.shownWhyEmpty;
+  }
+
+  /** Why a row is there. */
   async show(tree: ExplainNode, sources: SourceSpan[]): Promise<void> {
-    this.root = { explain: tree, depth: 0 };
     this.sources = sources;
-    this.view.description = tree.fact;
+    this.shownExplain = tree;
+    this.shownWhyEmpty = undefined;
+    await this.display(this.explainNode(tree, 0), `why ${tree.fact}`);
+  }
+
+  /** Why a predicate has no rows. */
+  async showWhyEmpty(why: WhyEmpty, sources: SourceSpan[]): Promise<void> {
+    this.sources = sources;
+    this.shownWhyEmpty = why;
+    this.shownExplain = undefined;
+    await this.display(this.whyEmptyNode(why, 0), `why is ${why.predicate} empty`);
+  }
+
+  private async display(root: Node, description: string): Promise<void> {
+    this.root = root;
+    this.view.description = description;
     this.changed.fire(undefined);
     await vscode.commands.executeCommand(`${DerivationView.viewId}.focus`, { preserveFocus: true });
   }
 
   getChildren(node?: Node): Node[] {
     if (!node) return this.root ? [this.root] : [];
-    return node.explain.children.map((explain) => ({ explain, depth: node.depth + 1 }));
+    return node.children;
   }
 
   getTreeItem(node: Node): vscode.TreeItem {
-    const { explain } = node;
-    const hasChildren = explain.children.length > 0;
-    const item = new vscode.TreeItem(
-      explain.fact,
-      hasChildren ? (node.depth < 4 ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed) : vscode.TreeItemCollapsibleState.None,
-    );
-    item.iconPath = new vscode.ThemeIcon(ICONS[explain.kind]);
-    const place = this.place(explain);
-    const where = place ? `${place.label}:${place.line}` : undefined;
-    item.description = this.describe(explain, where);
-    const tooltip = new vscode.MarkdownString();
-    tooltip.appendMarkdown(`**${explain.fact}**\n\n${this.describe(explain, where)}`);
-    if (explain.rule) tooltip.appendCodeblock(explain.rule.text, "vadalog");
-    item.tooltip = tooltip;
-    if (place) {
-      const position = new vscode.Position(Math.max(place.line - 1, 0), 0);
+    const state = !node.children.length
+      ? vscode.TreeItemCollapsibleState.None
+      : node.depth < 6
+        ? vscode.TreeItemCollapsibleState.Expanded
+        : vscode.TreeItemCollapsibleState.Collapsed;
+    const item = new vscode.TreeItem(node.label, state);
+    item.iconPath = node.icon;
+    item.description = node.description;
+    item.tooltip = node.tooltip;
+    if (node.place) {
+      const position = new vscode.Position(Math.max(node.place.line - 1, 0), 0);
       item.command = {
         command: "vscode.open",
         title: "Open",
-        arguments: [place.uri, { selection: new vscode.Range(position, position), preview: true }],
+        arguments: [node.place.uri, { selection: new vscode.Range(position, position), preview: true }],
       };
     }
     return item;
+  }
+
+  // ── Why is this row here? ──────────────────────────────────────────────────
+
+  private explainNode(explain: ExplainNode, depth: number): Node {
+    const place = this.explainPlace(explain);
+    const where = place ? `${place.label}:${place.line}` : undefined;
+    const description = this.describe(explain, where);
+    const tooltip = new vscode.MarkdownString();
+    tooltip.appendMarkdown(`**${explain.fact}**\n\n${description}`);
+    if (explain.rule) tooltip.appendCodeblock(explain.rule.text, "vadalog");
+    return {
+      label: explain.fact,
+      description,
+      tooltip,
+      icon: new vscode.ThemeIcon(EXPLAIN_ICONS[explain.kind]),
+      place,
+      depth,
+      children: explain.children.map((c) => this.explainNode(c, depth + 1)),
+    };
   }
 
   private describe(explain: ExplainNode, where: string | undefined): string {
@@ -105,11 +151,8 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
   }
 
   /** Where a step comes from: the rule's line, the fact's clause, or the input file. */
-  private place(explain: ExplainNode): Place | undefined {
-    if (explain.rule) {
-      const at = sourceOf(this.sources, explain.rule.line);
-      return at && { label: at.label, uri: vscode.Uri.file(at.path), line: at.line };
-    }
+  private explainPlace(explain: ExplainNode): Place | undefined {
+    if (explain.rule) return this.lineOf(explain.rule.line);
     if (explain.kind === "input" && explain.source && fs.existsSync(explain.source)) {
       return { label: vscode.workspace.asRelativePath(explain.source), uri: vscode.Uri.file(explain.source), line: 1 };
     }
@@ -130,12 +173,69 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
       const facts = predicateDefinitions(text).filter((d) => d.kind === "fact" && d.name === explain.predicate);
       for (const d of facts) {
         const place = { label: span.label, uri: vscode.Uri.file(span.path), line: text.slice(0, d.start).split("\n").length };
-        const clause = text.slice(d.start, d.clauseEnd);
-        if (squash(clause).startsWith(squash(explain.fact))) return place;
+        if (squash(text.slice(d.start, d.clauseEnd)).startsWith(squash(explain.fact))) return place;
         fallback ??= place;
       }
     }
     return fallback;
+  }
+
+  private lineOf(line: number): Place | undefined {
+    const at = sourceOf(this.sources, line);
+    return at && { label: at.label, uri: vscode.Uri.file(at.path), line: at.line };
+  }
+
+  // ── Why is this empty? ─────────────────────────────────────────────────────
+
+  private whyEmptyNode(why: WhyEmpty, depth: number): Node {
+    const children: Node[] = [];
+    const note = (label: string, icon = "info"): Node => ({ label, icon: new vscode.ThemeIcon(icon), children: [], depth: depth + 1 });
+    if (why.undefined) children.push(note("Defined nowhere: no rule, fact or input defines it", "question"));
+    else if (why.inputOnly && !why.rules.length) children.push(note("Only facts or an input define it, and they have no rows"));
+    for (const rule of why.rules) {
+      const place = this.lineOf(rule.line);
+      const steps: Node[] = rule.steps.map((step, s) => {
+        const counted = step.count !== undefined;
+        const zero = step.count === 0;
+        const firstZero = zero && rule.steps.findIndex((x) => x.count === 0) === s;
+        const parts: string[] = [];
+        if (counted) parts.push(`${plural(step.count as number, "row")}${s ? " so far" : ""}`);
+        if (s > 0 && step.alone !== undefined) parts.push(`${step.alone.toLocaleString()} on its own`);
+        if (firstZero) parts.push("← nothing matches from here");
+        return {
+          label: step.text,
+          description: parts.join(" · ") || "not measured",
+          icon: !counted
+            ? new vscode.ThemeIcon("circle-outline")
+            : zero
+              ? new vscode.ThemeIcon("error", new vscode.ThemeColor(firstZero ? "errorForeground" : "disabledForeground"))
+              : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed")),
+          place,
+          depth: depth + 2,
+          children: step.empty ? [this.whyEmptyNode(step.empty, depth + 3)] : [],
+        };
+      });
+      if (rule.note) steps.push(note(rule.note, "warning"));
+      const tooltip = new vscode.MarkdownString();
+      tooltip.appendCodeblock(rule.text, "vadalog");
+      children.push({
+        label: rule.text.length > 90 ? `${rule.text.slice(0, 89)}…` : rule.text,
+        description: `rule${place ? ` · ${place.label}:${place.line}` : ""}`,
+        tooltip,
+        icon: new vscode.ThemeIcon("symbol-function"),
+        place,
+        depth: depth + 1,
+        children: steps,
+      });
+    }
+    const title = why.rows ? `${why.predicate} has ${plural(why.rows, "row")}` : `${why.predicate} has no rows`;
+    return {
+      label: title,
+      description: why.rows ? "nothing to explain" : why.rules.length ? "where each rule's rows run out" : undefined,
+      icon: new vscode.ThemeIcon(why.rows ? "check" : "circle-slash"),
+      depth,
+      children,
+    };
   }
 
   dispose(): void {

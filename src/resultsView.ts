@@ -14,6 +14,7 @@ export class ResultsView implements vscode.WebviewViewProvider {
   }
   private pageHandler: ((page: number) => void) | undefined;
   private explainHandler: ((table: string, row: number) => void) | undefined;
+  private whyEmptyHandler: ((table: string) => void) | undefined;
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 
@@ -38,6 +39,7 @@ export class ResultsView implements vscode.WebviewViewProvider {
     view.webview.onDidReceiveMessage((message: ResultsRequest) => {
       if (message.type === "page") this.pageHandler?.(message.page);
       if (message.type === "explain") this.explainHandler?.(message.table, message.row);
+      if (message.type === "whyEmpty") this.whyEmptyHandler?.(message.table);
     });
     view.onDidChangeVisibility(() => {
       if (view.visible && this.last) void view.webview.postMessage(this.last);
@@ -54,9 +56,11 @@ export class ResultsView implements vscode.WebviewViewProvider {
     message: ResultsMessage,
     onPage?: (page: number) => void,
     onExplain?: (table: string, row: number) => void,
+    onWhyEmpty?: (table: string) => void,
   ): Promise<void> {
     this.last = message;
     this.explainHandler = onExplain;
+    this.whyEmptyHandler = onWhyEmpty;
     if (onPage !== undefined || message.type !== "tables") this.pageHandler = onPage;
     if (!this.view && vscode.workspace.getConfiguration("prometheux").get<boolean>("results.reveal", true)) {
       await vscode.commands.executeCommand(`${ResultsView.viewType}.focus`, { preserveFocus: true });

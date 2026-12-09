@@ -205,6 +205,28 @@ function localRunTests() {
     assert.ok(children.some((i) => /^account\(3, 9000\)$/.test(i.label) && /data\.vada:1/.test(i.description)));
   });
 
+  test("why is this empty: from the editor command and from an empty table in Results", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("empty_case.vada"));
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("prometheux.whyEmpty", "huge");
+    let why = await waitFor(() => api.derivations.currentWhyEmpty, "a why-empty analysis");
+    assert.deepStrictEqual(why.rules[0].steps.map((s) => [s.text, s.count]), [["account(X, B)", 3], ["B > 100000", 0]]);
+    const [root] = api.derivations.getChildren();
+    assert.strictEqual(api.derivations.getTreeItem(root).label, "huge has no rows");
+    const [rule] = api.derivations.getChildren(root);
+    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1$/);
+    const steps = api.derivations.getChildren(rule).map((n) => api.derivations.getTreeItem(n));
+    assert.match(steps[1].description, /0 rows so far · nothing matches from here|← nothing matches from here/);
+
+    // The same from Results: run it, the table is empty, its link asks why.
+    await vscode.commands.executeCommand("prometheux.runLocally");
+    await waitFor(() => (api.results.current?.type === "tables" && api.results.current.title.endsWith("empty_case.vada") ? api.results.current : undefined), "results");
+    assert.deepStrictEqual(api.results.current.tables.map((t) => [t.name, t.rows.length]), [["huge", 0]]);
+    await api.localRunner.whyEmptyOfLast("huge");
+    why = await waitFor(() => api.derivations.currentWhyEmpty, "a why-empty analysis from Results");
+    assert.strictEqual(why.rules[0].steps[1].count, 0);
+  });
+
   test("a program error shows in the Results panel with its line", async () => {
     const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: "a(1).\nb(X) <- a(X), Y = X / 0, Y > 1.\n@output(\"b\").\n" });
     await vscode.window.showTextDocument(document);

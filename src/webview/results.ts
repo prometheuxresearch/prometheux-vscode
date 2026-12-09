@@ -17,5 +17,6 @@ window.addEventListener("message", (event: MessageEvent<ResultsMessage>) => {
     maxRows,
     onPage: (page) => vscode.postMessage({ type: "page", page }),
     onExplain: (table, row) => vscode.postMessage({ type: "explain", table, row }),
+    onWhyEmpty: (table) => vscode.postMessage({ type: "whyEmpty", table }),
   });
 });

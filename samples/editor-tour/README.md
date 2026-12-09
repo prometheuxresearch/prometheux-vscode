@@ -37,6 +37,13 @@ Results panel shows four managers, Ada first with a team of 6 and 730,000 of pay
 `org.vada`), `payroll_under` (in `payroll.vada`), Ada's `works_in` fact and her row of
 `employees.csv`. Click any step to jump to it.
 
+**Why is this empty?** In `ownership/flows.vada`, change the default of `min_amount` to a huge value
+(`@param("min_amount", 999999999.0).`) and run it. `internal_total` comes back empty: click **Why is
+this empty?** next to it. The Why view follows `internal_total` →
+`internal_sum` → `internal_transfer` and stops at the step `A >= ${min_amount}`, where the rows run
+out. In `broken/typo_predicate.vada`, right-click `named` → **Why Is This Predicate Empty?** to see
+`chain` empty because `reprots_to` is defined nowhere.
+
 **Local or platform:** with an account connected, ▶ runs on the platform by default. Click
 `$(cloud) Platform` in the status bar and pick "Always run every file in good locally" (or "every
 file in the workspace" for the whole tour): ▶ (and Cmd/Ctrl+Shift+Enter) now runs those files on

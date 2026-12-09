@@ -17,6 +17,9 @@
   (rules, aggregates, facts, input rows) in a view next to Results, each step linked to its file and
   line, across the workspace files the run pulled in. Aggregates list the facts they were computed from when
   that is exact, so a company-control chain unfolds down to its input rows.
+- **Why is this empty?** For a predicate without rows (from an empty table in Results, or the
+  editor's context menu): each rule's steps with the rows that match after each one, the step where
+  they run out, and the same analysis one level down when that step's predicate is empty too.
 - **Choose where ▶ runs, per file or folder**: a status bar item shows whether ▶ runs the open
   file locally or on the platform; click it to make this file, any folder it sits in, or the whole
   workspace always local or always platform. Rules live in the workspace settings (`prometheux.run.targets`, default

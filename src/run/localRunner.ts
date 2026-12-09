@@ -18,6 +18,7 @@ import {
   type SourceSpan,
 } from "./localRun";
 import type { ResultTable } from "../results/model";
+import { whyEmpty } from "./whyEmpty";
 
 /** What "why is this row here?" needs from the last local run. */
 interface LastRun {
@@ -72,6 +73,64 @@ export class LocalRunner {
     return values;
   }
 
+  /** The program to run for a document (with the workspace files it needs) and its parameter values. */
+  private async prepare(document: vscode.TextDocument, bin: string, signal?: AbortSignal) {
+    const entry: SourceFile = { label: vscode.workspace.asRelativePath(document.uri), path: document.uri.fsPath, text: document.getText() };
+    const definers = async (name: string): Promise<SourceFile[]> =>
+      (await this.index.files(document.uri))
+        .filter((file) => file.uri.scheme === "file" && file.definitions.some((d) => d.name === name))
+        .map((file) => ({ label: vscode.workspace.asRelativePath(file.uri), path: file.uri.fsPath, text: file.text }));
+    const assembly = await assemble(bin, entry, definers, signal);
+    const params = await this.askParams(missingParams(assembly.program));
+    return params && { assembly, params };
+  }
+
+  /** "Why is this empty?" for an empty table of the last local run. */
+  async whyEmptyOfLast(predicate: string): Promise<void> {
+    const last = this.last;
+    if (!last || !this.derivations) return;
+    await this.showWhyEmpty(last.bin, last.program, last.sources, predicate, last.params);
+  }
+
+  /** "Why is this empty?" for a predicate of a document (the word under the cursor by default). */
+  async whyEmpty(predicate?: string, uri?: vscode.Uri): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const document = uri ? await vscode.workspace.openTextDocument(uri) : editor?.document;
+    if (!document || document.languageId !== "vadalog" || !this.derivations) {
+      vscode.window.showInformationMessage("Open a Vadalog file and put the cursor on a predicate.");
+      return;
+    }
+    let name = predicate;
+    if (!name && editor?.document === document) {
+      const range = document.getWordRangeAtPosition(editor.selection.active, /[a-z][A-Za-z0-9_]*/);
+      name = range && document.getText(range);
+    }
+    if (!name) {
+      vscode.window.showInformationMessage("Put the cursor on a predicate to see why it is empty.");
+      return;
+    }
+    const bin = vliteBinary(this.extensionPath);
+    try {
+      const prepared = await this.prepare(document, bin);
+      if (!prepared) return;
+      await this.showWhyEmpty(bin, prepared.assembly.program, prepared.assembly.sources, name, prepared.params);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      vscode.window.showErrorMessage(`Why is ${name} empty? ${message}`);
+    }
+  }
+
+  private async showWhyEmpty(bin: string, program: string, sources: SourceSpan[], predicate: string, params: Record<string, string>) {
+    try {
+      const why = await whyEmpty(bin, program, predicate, params);
+      await this.derivations?.showWhyEmpty(why, sources);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.output.appendLine(`✖ why is ${predicate} empty: ${message}`);
+      vscode.window.showErrorMessage(`Why is ${predicate} empty? ${message}`);
+    }
+  }
+
   /** "Why is this row here?" for a row of the last local run. */
   async explain(tableName: string, rowIndex: number): Promise<void> {
     const last = this.last;
@@ -107,21 +166,16 @@ export class LocalRunner {
     const title = vscode.workspace.asRelativePath(document.uri);
     const bin = vliteBinary(this.extensionPath);
     const maxRows = vscode.workspace.getConfiguration("prometheux").get<number>("results.maxRows", 1000);
-    const entry: SourceFile = { label: title, path: document.uri.fsPath, text: document.getText() };
-    const definers = async (name: string): Promise<SourceFile[]> =>
-      (await this.index.files(document.uri))
-        .filter((file) => file.uri.scheme === "file" && file.definitions.some((d) => d.name === name))
-        .map((file) => ({ label: vscode.workspace.asRelativePath(file.uri), path: file.uri.fsPath, text: file.text }));
 
     await this.results.show({ type: "loading", title });
     try {
       const started = Date.now();
-      const assembly = await assemble(bin, entry, definers, abort.signal);
-      const params = await this.askParams(missingParams(assembly.program));
-      if (!params) {
+      const prepared = await this.prepare(document, bin, abort.signal);
+      if (!prepared) {
         await this.results.show({ type: "error", title, message: "Run cancelled: a parameter had no value." });
         return;
       }
+      const { assembly, params } = prepared;
       const run = await runLocal(bin, assembly.program, maxRows, abort.signal, params);
       if (abort.signal.aborted) return;
       const wall = Date.now() - started;
@@ -134,6 +188,7 @@ export class LocalRunner {
       if (assembly.undefined.length) parts.push(`defined nowhere (empty): ${assembly.undefined.join(", ")}`);
       this.last = { bin, program: assembly.program, sources: assembly.sources, params, tables };
       const onExplain = this.derivations ? (table: string, row: number) => void this.explain(table, row) : undefined;
+      const onWhyEmpty = this.derivations ? (table: string) => void this.whyEmptyOfLast(table) : undefined;
       if (!tables.length) {
         // Nothing derived: say why instead of an empty panel.
         const why = /@output\s*\(/.test(assembly.program)
@@ -141,7 +196,12 @@ export class LocalRunner {
           : "This file has no @output and its rules derive nothing (facts and inputs alone are not shown). Run a file that uses them.";
         await this.results.show({ type: "tables", title, subtitle: `${parts.join(" · ")} · ${why}`, tables: [] });
       } else {
-        await this.results.show({ type: "tables", title, subtitle: parts.join(" · "), tables, explainable: !!onExplain }, undefined, onExplain);
+        await this.results.show(
+          { type: "tables", title, subtitle: parts.join(" · "), tables, explainable: !!onExplain },
+          undefined,
+          onExplain,
+          onWhyEmpty,
+        );
       }
 
       this.output.appendLine(`⚡ Ran ${title} locally in ${wall} ms (${plural(rows, "row")})`);
