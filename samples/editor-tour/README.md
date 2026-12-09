@@ -41,7 +41,7 @@ Results panel shows four managers, Ada first with a team of 6 and 730,000 of pay
 (`@param("min_amount", 999999999.0).`) and run it. `internal_total` comes back empty: click **Why is
 this empty?** next to it. The Why view follows `internal_total` →
 `internal_sum` → `internal_transfer` and stops at the step `A >= ${min_amount}`, where the rows run
-out. In `broken/typo_predicate.vada`, right-click `named` → **Why Is This Predicate Empty?** to see
+out. In `broken/typo_predicate.vada`, right-click `named` → **Trace Rows Through Rules** to see
 `chain` empty because `reprots_to` is defined nowhere.
 
 **Local or platform:** with an account connected, ▶ runs on the platform by default. Click

@@ -106,7 +106,7 @@ export class LocalRunner {
       name = range && document.getText(range);
     }
     if (!name) {
-      vscode.window.showInformationMessage("Put the cursor on a predicate to see why it is empty.");
+      vscode.window.showInformationMessage("Put the cursor on a predicate to trace its rows through its rules.");
       return;
     }
     const bin = vliteBinary(this.extensionPath);

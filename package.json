@@ -128,7 +128,7 @@
       },
       {
         "view": "prometheux.derivation",
-        "contents": "Run a Vadalog file locally (⚡), then in Results click the ? next to a row to see how it was derived, or \"Why is this empty?\" on a table with no rows to see where each rule's rows run out. Right-click a predicate in the editor for the same.\n[Why Is This Predicate Empty?](command:prometheux.whyEmpty)"
+        "contents": "Run a Vadalog file locally (⚡), then in Results click the ? next to a row to see how it was derived, or \"Why is this empty?\" on a table with no rows to see where each rule's rows run out. Right-click a predicate in the editor to trace its rows through its rules, empty or not.\n[Trace Rows Through Rules](command:prometheux.whyEmpty)"
       }
     ],
     "commands": [
@@ -306,9 +306,9 @@
       },
       {
         "command": "prometheux.whyEmpty",
-        "title": "Why Is This Predicate Empty?",
+        "title": "Trace Rows Through Rules (Why Empty?)",
         "category": "Prometheux",
-        "icon": "$(circle-slash)"
+        "icon": "$(list-filter)"
       },
       {
         "command": "prometheux.chooseRunTarget",

@@ -214,7 +214,7 @@ function localRunTests() {
     const [root] = api.derivations.getChildren();
     assert.strictEqual(api.derivations.getTreeItem(root).label, "huge has no rows");
     const [rule] = api.derivations.getChildren(root);
-    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1$/);
+    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1 · never fires$/);
     const steps = api.derivations.getChildren(rule).map((n) => api.derivations.getTreeItem(n));
     assert.match(steps[1].description, /0 rows so far · nothing matches from here|← nothing matches from here/);
 
@@ -225,6 +225,22 @@ function localRunTests() {
     await api.localRunner.whyEmptyOfLast("huge");
     why = await waitFor(() => api.derivations.currentWhyEmpty, "a why-empty analysis from Results");
     assert.strictEqual(why.rules[0].steps[1].count, 0);
+
+    // A predicate with rows: how they flow, and the rule's contribution.
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri("local_run.vada")));
+    const originalInput = vscode.window.showInputBox;
+    vscode.window.showInputBox = async () => "6000";
+    try {
+      await vscode.commands.executeCommand("prometheux.whyEmpty", "rich");
+    } finally {
+      vscode.window.showInputBox = originalInput;
+    }
+    why = await waitFor(() => (api.derivations.currentWhyEmpty?.predicate === "rich" ? api.derivations.currentWhyEmpty : undefined), "rows of rich");
+    assert.strictEqual(why.rows, 1);
+    const [top] = api.derivations.getChildren();
+    assert.deepStrictEqual([api.derivations.getTreeItem(top).label, api.derivations.getTreeItem(top).description], ["rich has 1 row", "how each rule's rows flow"]);
+    const [richRule] = api.derivations.getChildren(top);
+    assert.match(api.derivations.getTreeItem(richRule).description, /→ 1 row$/);
   });
 
   test("a program error shows in the Results panel with its line", async () => {

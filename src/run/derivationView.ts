@@ -74,7 +74,7 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
     this.sources = sources;
     this.shownWhyEmpty = why;
     this.shownExplain = undefined;
-    await this.display(this.whyEmptyNode(why, 0), `why is ${why.predicate} empty`);
+    await this.display(this.whyEmptyNode(why, 0), why.rows ? `rows of ${why.predicate}` : `why is ${why.predicate} empty`);
   }
 
   private async display(root: Node, description: string): Promise<void> {
@@ -218,11 +218,14 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
       if (rule.note) steps.push(note(rule.note, "warning"));
       const tooltip = new vscode.MarkdownString();
       tooltip.appendCodeblock(rule.text, "vadalog");
+      // What the rule contributes: the rows that match its whole body.
+      const last = rule.steps.at(-1)?.count;
+      const fires = last === undefined ? "" : last === 0 ? " · never fires" : ` · → ${plural(last, "row")}`;
       children.push({
         label: rule.text.length > 90 ? `${rule.text.slice(0, 89)}…` : rule.text,
-        description: `rule${place ? ` · ${place.label}:${place.line}` : ""}`,
+        description: `rule${place ? ` · ${place.label}:${place.line}` : ""}${fires}`,
         tooltip,
-        icon: new vscode.ThemeIcon("symbol-function"),
+        icon: last === 0 ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("list.warningForeground")) : new vscode.ThemeIcon("symbol-function"),
         place,
         depth: depth + 1,
         children: steps,
@@ -231,7 +234,7 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
     const title = why.rows ? `${why.predicate} has ${plural(why.rows, "row")}` : `${why.predicate} has no rows`;
     return {
       label: title,
-      description: why.rows ? "nothing to explain" : why.rules.length ? "where each rule's rows run out" : undefined,
+      description: why.rules.length ? (why.rows ? "how each rule's rows flow" : "where each rule's rows run out") : undefined,
       icon: new vscode.ThemeIcon(why.rows ? "check" : "circle-slash"),
       depth,
       children,

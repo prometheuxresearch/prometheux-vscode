@@ -138,11 +138,12 @@ not on your PATH. Everything else works without it.
   **Why** view (next to Results) shows how it was derived, step by step: each
   rule, aggregate, fact and input row, with the file and line it comes from. Click a step to open
   it, in whichever workspace file it lives.
-- **Why is this empty?** On an empty table in Results, or by right-clicking a predicate in the
-  editor: for each rule that defines it, how many rows match after each step of its body, and the
+- **Why is this empty? / Trace Rows Through Rules.** On an empty table in Results, or by
+  right-clicking any predicate in the editor: for each rule that defines it, how many rows match after each step of its body, and the
   step where that drops to zero (with how many the step matches on its own, to tell an empty input
   from a join or filter that removes everything). A step whose predicate is itself empty is followed
-  down, so a typo three files away shows up.
+  down, so a typo three files away shows up. On a predicate that has rows it shows how they flow,
+  and flags a rule that never fires.
 - **Local or platform, per file or folder**: ▶ Run follows each file's run target, shown in the
   status bar (`$(zap) Local` / `$(cloud) Platform`). Click it to always run this file, any folder
   it sits in, or every file in the workspace, locally or on the platform. The choices are rules in the workspace settings
