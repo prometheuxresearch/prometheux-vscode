@@ -4,6 +4,7 @@
 // edits added and removed highlighted. A scratch document next to the file
 // runs ad-hoc rules against everything the file derives, live, without
 // touching the file.
+import * as fs from "node:fs";
 import * as vscode from "vscode";
 import type { ResultTable } from "../results/model";
 import { VliteUnavailable } from "../vadalog/localCheck";
@@ -31,14 +32,14 @@ interface Snapshot {
 
 interface FileState {
   latest?: Snapshot;
-  /** The results of the file as last saved (or opened): what "since saved" compares with. */
+  /** The results of the file as saved on disk, while the editor has unsaved edits: what "since saved" compares with. */
   baseline?: Snapshot;
+  /** The saved text `baseline` was computed from. */
+  baselineText?: string;
   /** Why the latest edit has no results (an error, a missing parameter). The last results stay. */
   problem?: string;
   /** Why live results are off for this file (too slow, engine-only parts). */
   off?: string;
-  /** The next result becomes the baseline (after a save). */
-  rebase?: boolean;
 }
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
@@ -66,11 +67,7 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
       this.lensesChanged,
       vscode.languages.registerCodeLensProvider({ language: "vadalog" }, this),
       vscode.workspace.onDidChangeTextDocument((e) => this.changed(e.document)),
-      vscode.workspace.onDidSaveTextDocument((document) => {
-        const state = this.states.get(document.uri.toString());
-        if (state) state.rebase = true;
-        this.schedule(document, 0);
-      }),
+      vscode.workspace.onDidSaveTextDocument((document) => this.schedule(document, 0)),
       vscode.window.onDidChangeVisibleTextEditors(() => this.scheduleVisible()),
       vscode.workspace.onDidCloseTextDocument((document) => this.forget(document.uri)),
       vscode.workspace.onDidChangeConfiguration((e) => {
@@ -152,35 +149,53 @@ export class LiveResults implements vscode.CodeLensProvider, vscode.Disposable {
         .filter((f) => f.uri.scheme === "file" && f.definitions.some((d) => d.name === name))
         .map((f) => ({ label: vscode.workspace.asRelativePath(f.uri), path: f.uri.fsPath, text: f.text }));
     const maxRows = vscode.workspace.getConfiguration("prometheux").get<number>("results.maxRows", 1000);
-    try {
-      const assembly = await assemble(bin, entry, definers, signal);
+    /** Run the file with `text` as its content; undefined when a parameter has no value. */
+    const snapshot = async (text: string): Promise<Snapshot | undefined> => {
+      const assembly = await assemble(bin, { ...entry, text }, definers, signal);
       const program = base ? `${assembly.program}\n\n% ---- scratch ----\n${document.getText()}` : assembly.program;
       const saved = this.runner.savedParams();
       const missing = missingParams(program).filter((name) => !(name in saved));
       if (missing.length) {
         state.problem = `needs a value for ${missing.map((m) => `\${${m}}`).join(", ")}: run the file once with ⚡ to give it`;
-        return;
+        return undefined;
       }
       const params = Object.fromEntries(missingParams(program).map((name) => [name, saved[name]]));
       const run = await runLocal(bin, program, maxRows, signal, params, true);
-      if (signal.aborted) return;
-      const rows = run.evaluation.resultSet as Record<string, unknown[][]>;
-      state.latest = {
+      return {
         counts: run.counts,
-        rows,
+        rows: run.evaluation.resultSet as Record<string, unknown[][]>,
         columns: run.evaluation.columnNames ?? {},
         types: run.evaluation.types ?? {},
         truncated: new Set(run.truncated),
         ms: run.ms,
         context: { bin, program, sources: assembly.sources, params },
       };
+    };
+    try {
+      const latest = await snapshot(entry.text);
+      if (!latest || signal.aborted) return;
+      state.latest = latest;
       state.problem = undefined;
-      if (!state.baseline || state.rebase) {
-        state.baseline = state.latest;
-        state.rebase = false;
+      // "Since saved": with unsaved edits, the same run on the file as saved on disk (re-run only
+      // after a save). Without unsaved edits there is nothing to compare. A scratch has no saved file.
+      if (base || !document.isDirty) {
+        state.baseline = undefined;
+        state.baselineText = undefined;
+      } else {
+        let savedText: string | undefined;
+        try {
+          savedText = fs.readFileSync(document.uri.fsPath, "utf8");
+        } catch {
+          savedText = undefined; // never saved: nothing to compare with
+        }
+        if (savedText === undefined) state.baseline = undefined;
+        else if (savedText !== state.baselineText) {
+          state.baseline = await snapshot(savedText).catch(() => undefined);
+          state.baselineText = savedText;
+        }
       }
-      if (run.ms > SLOW_MS) state.off = `a run takes ${(run.ms / 1000).toFixed(1)} s`;
-      if (base) await this.presentScratch(document, state.latest);
+      if (latest.ms > SLOW_MS) state.off = `a run takes ${(latest.ms / 1000).toFixed(1)} s`;
+      if (base) await this.presentScratch(document, latest);
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof VliteUnavailable) {

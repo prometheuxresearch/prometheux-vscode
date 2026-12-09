@@ -131,8 +131,9 @@ not on your PATH. Everything else works without it.
   annotation strings such as `@output("reach")`.
 - **Live results**: while you edit, the file runs on vadalog-lite in the background and each rule
   shows what it derives right above it: `reach · 6 rows · +2 −1 since saved`. Click it for the
-  rows, with what your unsaved edits added (green) and removed (struck through) marked; saving makes
-  the current results the new baseline. Off for a file whose run takes over 2 s or that needs the
+  rows, with what your unsaved edits added (green) and removed (struck through) marked, changes
+  first. "Since saved" compares with the same run on the file as saved on disk, so it survives a
+  window reload; saving clears it. Off for a file whose run takes over 2 s or that needs the
   engine (a click turns it back on); `prometheux.live.enabled` turns it off everywhere.
 - **Scratch console** (🧪 in the editor title): a side document whose rules run against everything
   the file derives, live, results in Results. Ask ad-hoc questions without touching the file.

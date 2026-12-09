@@ -291,6 +291,20 @@ function liveTests() {
     await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the lens after undo");
   });
 
+  test("'since saved' compares with the file on disk: saving clears it", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("good.vada"));
+    const editor = await vscode.window.showTextDocument(document);
+    const original = document.getText();
+    await editor.edit((e) => e.insert(new vscode.Position(0, 0), "e(5, 6).\n"));
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 2 rows · +1 since saved"), "the diff while unsaved");
+    await document.save();
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 2 rows"), "no diff once saved");
+    // Put the file back as it was, saved.
+    await editor.edit((e) => e.replace(new vscode.Range(0, 0, document.lineCount, 0), original));
+    await document.save();
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the original file");
+  });
+
   test("the scratch console runs ad-hoc rules against the file, live", async () => {
     const base = await vscode.workspace.openTextDocument(uri("good.vada"));
     await vscode.window.showTextDocument(base);
