@@ -14,8 +14,13 @@ function plural(n: number, word: string): string {
   return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 }
 
+/** vlite's messages for what parses but only the engine runs. */
+const ENGINE_ONLY = /Prometheux engine only|is not supported: vadalog-lite|unknown or unsupported function/;
+
 export class LocalRunner {
   private running: AbortController | undefined;
+  /** Runs the document on the active account's platform; offered when a local run can't. */
+  runOnPlatform?: (document: vscode.TextDocument) => Promise<void>;
 
   constructor(
     private readonly extensionPath: string,
@@ -112,6 +117,20 @@ export class LocalRunner {
       }
       this.output.appendLine(`✖ ${title} (local): ${message}`);
       await this.results.show({ type: "error", title, message: `${LABEL}: ${message}` });
+      if (this.runOnPlatform && ENGINE_ONLY.test(message)) {
+        const choice = await vscode.window.showWarningMessage(
+          `${title} uses what only the engine runs (${message}).`,
+          "Run on Platform",
+          "Always Run on Platform",
+        );
+        if (choice === "Always Run on Platform") {
+          const config = vscode.workspace.getConfiguration("prometheux", document.uri);
+          const rules = { ...config.get<Record<string, string>>("run.targets", {}), [title]: "platform" };
+          const where = vscode.workspace.workspaceFolders ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+          await config.update("run.targets", rules, where);
+        }
+        if (choice) await this.runOnPlatform(document);
+      }
     } finally {
       if (this.running === abort) this.running = undefined;
     }

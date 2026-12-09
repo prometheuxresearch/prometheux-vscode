@@ -295,6 +295,11 @@
         "title": "Run Locally (vadalog-lite)",
         "category": "Prometheux",
         "icon": "$(zap)"
+      },
+      {
+        "command": "prometheux.chooseRunTarget",
+        "title": "Choose Where ▶ Run Runs This File",
+        "category": "Prometheux"
       }
     ],
     "menus": {
@@ -524,6 +529,10 @@
         {
           "command": "prometheux.runLocally",
           "when": "editorLangId == vadalog"
+        },
+        {
+          "command": "prometheux.chooseRunTarget",
+          "when": "editorLangId == vadalog && resourceScheme == file"
         }
       ]
     },
@@ -597,6 +606,33 @@
             "Rebuild everything reachable and override checkpoints."
           ],
           "description": "How much of the dependency chain a concept run rebuilds."
+        },
+        "prometheux.run.defaultTarget": {
+          "type": "string",
+          "enum": [
+            "platform",
+            "local"
+          ],
+          "default": "platform",
+          "scope": "resource",
+          "enumDescriptions": [
+            "▶ runs files on the active account's platform.",
+            "▶ runs files locally on vadalog-lite (no account, no compute)."
+          ],
+          "description": "Where ▶ Run sends a workspace Vadalog file that no rule in prometheux.run.targets covers. Platform concepts always run on the platform."
+        },
+        "prometheux.run.targets": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "local",
+              "platform"
+            ]
+          },
+          "markdownDescription": "Where ▶ Run sends workspace Vadalog files, by path relative to the workspace folder (`*`, `**` and `?` globs; a folder ending in `/` covers everything under it). An exact path beats any glob, then the longest pattern wins. Example: `{ \"scratch/**\": \"local\", \"reports/monthly.vada\": \"platform\" }`. Set from the status bar item next to the account."
         },
         "prometheux.results.pageSize": {
           "type": "number",
@@ -784,7 +820,7 @@
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
     "test:language": "npm run build && node test/integration/runLanguageTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/symbols.ts --bundle --platform=node --format=cjs --outfile=out/unit/symbols.cjs --log-level=warning && esbuild src/vadalog/localCheck.ts --bundle --platform=node --format=cjs --outfile=out/unit/localCheck.cjs --log-level=warning && esbuild src/run/localRun.ts --bundle --platform=node --format=cjs --outfile=out/unit/localRun.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/symbols.ts --bundle --platform=node --format=cjs --outfile=out/unit/symbols.cjs --log-level=warning && esbuild src/vadalog/localCheck.ts --bundle --platform=node --format=cjs --outfile=out/unit/localCheck.cjs --log-level=warning && esbuild src/run/localRun.ts --bundle --platform=node --format=cjs --outfile=out/unit/localRun.cjs --log-level=warning && esbuild src/run/runTarget.ts --bundle --platform=node --format=cjs --outfile=out/unit/runTarget.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

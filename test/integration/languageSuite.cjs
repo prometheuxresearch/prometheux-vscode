@@ -145,6 +145,36 @@ function localRunTests() {
     assert.match(shown.subtitle, /data\.vada/);
   });
 
+  test("▶ Run follows a file's run target; the status bar picker writes the rule", async () => {
+    const config = () => vscode.workspace.getConfiguration("prometheux");
+    const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
+    await vscode.window.showTextDocument(document);
+    // Pick "Always run files in the workspace locally" (local_run.vada sits at the root).
+    const originalPick = vscode.window.showQuickPick;
+    vscode.window.showQuickPick = async (items) => items.find((i) => /Always run files in .* locally/.test(i.label));
+    try {
+      await vscode.commands.executeCommand("prometheux.chooseRunTarget");
+    } finally {
+      vscode.window.showQuickPick = originalPick;
+    }
+    assert.deepStrictEqual(config().get("run.targets"), { "**": "local" });
+
+    await vscode.commands.executeCommand("prometheux.showResults"); // anything but tables, to see the new run
+    const originalInput = vscode.window.showInputBox;
+    vscode.window.showInputBox = async () => "100";
+    try {
+      await vscode.commands.executeCommand("prometheux.run");
+    } finally {
+      vscode.window.showInputBox = originalInput;
+    }
+    const shown = await waitFor(
+      () => (api.results.current?.type === "tables" && /local/.test(api.results.current.subtitle) && api.results.current.tables[0]?.rows.length === 2 ? api.results.current : undefined),
+      "a local run from ▶",
+    );
+    assert.deepStrictEqual(shown.tables[0].rows, [[2, 5000], [3, 9000]]);
+    await config().update("run.targets", undefined, vscode.ConfigurationTarget.Workspace);
+  });
+
   test("a program error shows in the Results panel with its line", async () => {
     const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: "a(1).\nb(X) <- a(X), Y = X / 0, Y > 1.\n@output(\"b\").\n" });
     await vscode.window.showTextDocument(document);

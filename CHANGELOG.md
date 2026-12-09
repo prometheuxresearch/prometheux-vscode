@@ -13,6 +13,11 @@
   account or compute, results in the Results panel. Pulls in the workspace files that define the
   predicates it uses, asks for runtime `${parameters}` once, reads local CSV binds and writes
   nothing.
+- **Choose where ▶ runs, per file or folder**: a status bar item shows whether ▶ runs the open
+  file locally or on the platform; click it to make this file or its folder always local or always
+  platform. Rules live in the workspace settings (`prometheux.run.targets`, default
+  `prometheux.run.defaultTarget` = platform, as before). A local run that meets engine-only syntax
+  offers to run on the platform instead.
 - **Go to Definition for predicates** (F12, Cmd/Ctrl+click, Peek): jumps to the rules, facts and
   `@bind` that define the predicate under the cursor, in the open file first and otherwise in the
   workspace's other `.vada` / `.vadalog` files. A tolerant scan, so it works while the file is

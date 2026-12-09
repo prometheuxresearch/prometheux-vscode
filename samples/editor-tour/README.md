@@ -32,6 +32,12 @@ the others, so Cmd+click (or F12) moves between them.
 Results panel shows four managers, Ada first with a team of 6 and 730,000 of payroll. ⚡ on
 `org.vada` (no `@output`) shows every predicate its rules derive: `reports_to`, `manages`, `team_size`.
 
+**Local or platform:** with an account connected, ▶ runs on the platform by default. Click
+`$(cloud) Platform` in the status bar and pick "Always run files in good/ locally": ▶ (and
+Cmd/Ctrl+Shift+Enter) now runs `good/` on vadalog-lite, and `.vscode/settings.json` holds the rule.
+`engine_only.vada` can't run locally: its local run offers "Run on Platform" / "Always Run on
+Platform".
+
 Then break something in a good file and watch the squiggle follow you, e.g. delete a `)` or rename a
 variable in one place only. Undo and it clears.
 
