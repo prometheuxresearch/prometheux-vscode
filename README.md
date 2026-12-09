@@ -202,6 +202,10 @@ but written nowhere is reported by file name. The order and the programs as sent
 Validation (on save and **Validate**) uses Foundry's parser on a Foundry account.
 
 An `@output` written to a table (`@bind`) comes back without rows: its rows are in that table.
+
+An `osdk` bind may name the ontology as `{{ONTOLOGY}}`, as the bind completion writes it: a run
+fills in the account's ontology. An `@output` bound to an Action applies that Action to its rows;
+with `prometheux.foundry.applyOutputs` off, the run returns the rows instead and changes nothing.
 Each file must finish within Foundry's 5-minute function limit.
 
 To try it, run the [`samples/foundry-modules`](samples/foundry-modules) folder: three independent
@@ -239,6 +243,7 @@ program are exchanged.
 | `prometheux.validateOnSave` | `true` | Validate on the platform when saving. |
 | `prometheux.languageServer.diagnostics` | `false` | Show the local language server's diagnostics (see below). |
 | `prometheux.pxPath` | `px` | The px CLI, for downloading ontologies. |
+| `prometheux.foundry.applyOutputs` | `true` | On a Foundry account, whether a run applies the Actions its output binds name. |
 | `prometheux.run.maxParallel` | `4` | Most files running at once on a Foundry account (Prometheux runs them one at a time). |
 | `prometheux.assistant.url` | `https://vadalog.onpx.ai` | The Vadalog AI service the assistant calls. |
 | `prometheux.assistant.autoValidate` | `true` | Validate generated programs on your engine and self-correct. |

@@ -148,6 +148,33 @@ test("reads runPX's JSON string, and turns an engine error into a message", asyn
   await assert.rejects(client.run("bad"), /The engine rejected the program \(INVALID_PROGRAM\): No output atom/);
 });
 
+test("osdk binds on {{ONTOLOGY}} name the account's ontology, in every call", async () => {
+  const program = '@bind("t", "osdk", "{{ONTOLOGY}}", "com.acme.Trade").\n@output("t").';
+  const sent = '@bind("t", "osdk", "ri.ontology.main.ontology.1", "com.acme.Trade").\n@output("t").';
+  const { client, calls } = fakeFoundry({
+    validatePX: () => ({ valid: true, message: "" }),
+    analyzePX: () => ({ ok: true, input_predicates: [], output_predicates: ["t"], input_binds: [], output_binds: [] }),
+    runPX: () => JSON.stringify({ data: { resultSet: {}, columnNames: {} } }),
+  });
+  await client.validate(program);
+  await client.analyze(program);
+  await client.run(program);
+  assert.deepEqual(calls.map((call) => call.parameters.program), [sent, sent, sent]);
+});
+
+test("a run sends applyOutputs only when the settings choose it", async () => {
+  const fetchFor = (calls) => async (_url, init) => {
+    calls.push(JSON.parse(init.body).parameters);
+    return new Response(JSON.stringify({ value: JSON.stringify({ data: { resultSet: {}, columnNames: {} } }) }));
+  };
+  const settings = { url: "https://x", token: "t", ontology: "o" };
+  for (const [applyOutputs, expected] of [[undefined, undefined], [true, "on"], [false, "off"]]) {
+    const calls = [];
+    await new FoundryClient({ ...settings, applyOutputs }, fetchFor(calls)).run("a(1).");
+    assert.equal(calls[0].applyOutputs, expected);
+  }
+});
+
 test("Foundry errors become readable messages", async () => {
   const unauthorized = new FoundryClient({ url: "https://x", token: "old", ontology: "o" },
     async () => new Response("{}", { status: 401 }));
