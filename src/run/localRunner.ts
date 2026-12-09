@@ -120,7 +120,24 @@ export class LocalRunner {
     }
   }
 
+  /** The program the Why view last analysed, to explain a fact from it on click. */
+  private analysed: { bin: string; program: string; sources: SourceSpan[]; params: Record<string, string> } | undefined;
+
+  /** Why a fact holds, in the program last analysed (e.g. a negation's blocking fact). */
+  async explainFact(fact: string): Promise<void> {
+    const context = this.analysed;
+    if (!context || !this.derivations) return;
+    try {
+      const tree = await explainLocal(context.bin, context.program, fact, context.params);
+      await this.derivations.show(tree, context.sources);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      vscode.window.showErrorMessage(`Why does ${fact} hold? ${message}`);
+    }
+  }
+
   private async showWhyEmpty(bin: string, program: string, sources: SourceSpan[], predicate: string, params: Record<string, string>) {
+    this.analysed = { bin, program, sources, params };
     try {
       const why = await whyEmpty(bin, program, predicate, params);
       await this.derivations?.showWhyEmpty(why, sources);

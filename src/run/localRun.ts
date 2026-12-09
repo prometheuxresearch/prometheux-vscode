@@ -145,19 +145,21 @@ export function sourceOf(sources: SourceSpan[], line: number): { label: string; 
   return span && { label: span.label, path: span.path, line: line - span.startLine + 1 };
 }
 
+/** A result value as a Vadalog literal ("a", 2, 2.0, #T, [..]); undefined for a labelled null. */
+export function valueLiteral(v: unknown, type?: string): string | undefined {
+  if (v === null || v === undefined || (typeof v === "object" && !Array.isArray(v))) return undefined;
+  if (typeof v === "boolean") return v ? "#T" : "#F";
+  if (typeof v === "number") return type === "DOUBLE" && Number.isInteger(v) ? `${v}.0` : String(v);
+  if (Array.isArray(v)) {
+    const items = v.map((x) => valueLiteral(x));
+    return items.some((x) => x === undefined) ? undefined : `[${items.join(", ")}]`;
+  }
+  return JSON.stringify(String(v));
+}
+
 /** A result row as a Vadalog fact, e.g. reach("a", 2); undefined when a value can't be written (a labelled null). */
 export function factLiteral(predicate: string, row: unknown[], types: string[] = []): string | undefined {
-  const value = (v: unknown, type?: string): string | undefined => {
-    if (v === null || v === undefined || (typeof v === "object" && !Array.isArray(v))) return undefined;
-    if (typeof v === "boolean") return v ? "#T" : "#F";
-    if (typeof v === "number") return type === "DOUBLE" && Number.isInteger(v) ? `${v}.0` : String(v);
-    if (Array.isArray(v)) {
-      const items = v.map((x) => value(x));
-      return items.some((x) => x === undefined) ? undefined : `[${items.join(", ")}]`;
-    }
-    return JSON.stringify(String(v));
-  };
-  const args = row.map((v, i) => value(v, types[i]));
+  const args = row.map((v, i) => valueLiteral(v, types[i]));
   return args.some((a) => a === undefined) ? undefined : `${predicate}(${args.join(", ")})`;
 }
 

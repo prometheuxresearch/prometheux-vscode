@@ -21,7 +21,9 @@
   editor's context menu): each rule's steps with the rows that match after each one, the step where
   they run out, and the same analysis one level down when that step's predicate is empty too. On a
   predicate with rows (editor: Trace Rows Through Rules) it shows each rule's contribution and flags
-  rules that never fire.
+  rules that never fire. Each step that loses rows lists the rows it dropped and why (a negation's
+  blocking fact, explainable on click; a filter's failing values; a join's missing match), and each
+  rule says it in a line: "342 of 350 kept · 8 dropped by ~exposed(C, _)".
 - **Choose where ▶ runs, per file or folder**: a status bar item shows whether ▶ runs the open
   file locally or on the platform; click it to make this file, any folder it sits in, or the whole
   workspace always local or always platform. Rules live in the workspace settings (`prometheux.run.targets`, default

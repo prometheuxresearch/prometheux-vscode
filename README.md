@@ -143,7 +143,9 @@ not on your PATH. Everything else works without it.
   step where that drops to zero (with how many the step matches on its own, to tell an empty input
   from a join or filter that removes everything). A step whose predicate is itself empty is followed
   down, so a typo three files away shows up. On a predicate that has rows it shows how they flow,
-  and flags a rule that never fires.
+  and flags a rule that never fires. Under each step that loses rows, the rows it dropped (up to 20)
+  and why: the fact that blocked a negation (click it to see why that fact holds), the values that
+  failed a filter, or the match a join didn't find.
 - **Local or platform, per file or folder**: ▶ Run follows each file's run target, shown in the
   status bar (`$(zap) Local` / `$(cloud) Platform`). Click it to always run this file, any folder
   it sits in, or every file in the workspace, locally or on the platform. The choices are rules in the workspace settings

@@ -214,9 +214,16 @@ function localRunTests() {
     const [root] = api.derivations.getChildren();
     assert.strictEqual(api.derivations.getTreeItem(root).label, "huge has no rows");
     const [rule] = api.derivations.getChildren(root);
-    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1 · never fires \(rows run out at B > 100000\)$/);
+    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1 · never fires \(all 3 dropped by B > 100000\)$/);
     const steps = api.derivations.getChildren(rule).map((n) => api.derivations.getTreeItem(n));
     assert.strictEqual(steps[1].description, "0 rows so far · −3 here · ← nothing matches from here");
+    // The 3 rows the filter dropped, each with its values.
+    const droppedRows = api.derivations.getChildren(api.derivations.getChildren(rule)[1]).map((n) => api.derivations.getTreeItem(n));
+    assert.deepStrictEqual(droppedRows.map((i) => [i.label, i.description]), [
+      ["X = 1, B = 500", "dropped: B > 100000 fails (B = 500)"],
+      ["X = 2, B = 5000", "dropped: B > 100000 fails (B = 5000)"],
+      ["X = 3, B = 9000", "dropped: B > 100000 fails (B = 9000)"],
+    ]);
 
     // The same from Results: run it, the table is empty, its link asks why.
     await vscode.commands.executeCommand("prometheux.runLocally");
@@ -240,7 +247,11 @@ function localRunTests() {
     const [top] = api.derivations.getChildren();
     assert.deepStrictEqual([api.derivations.getTreeItem(top).label, api.derivations.getTreeItem(top).description], ["rich has 1 row", "how each rule's rows flow"]);
     const [richRule] = api.derivations.getChildren(top);
-    assert.match(api.derivations.getTreeItem(richRule).description, /local_run\.vada:1 · → 1 row \(2 → 1, most lost at B > \$\{floor\}\)$/);
+    assert.match(api.derivations.getTreeItem(richRule).description, /local_run\.vada:1 · 1 of 2 kept · 1 dropped by B > \$\{floor\}$/);
+    // A fact from the analysed program explains on click (as a negation's blocking fact does).
+    await vscode.commands.executeCommand("prometheux.explainFact", "account(3, 9000)");
+    const fact = await waitFor(() => (api.derivations.current?.fact === "account(3, 9000)" ? api.derivations.current : undefined), "the fact explained");
+    assert.strictEqual(fact.kind, "fact");
   });
 
   test("a program error shows in the Results panel with its line", async () => {

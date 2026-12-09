@@ -5,10 +5,22 @@
 // vlite run. The first step that matches nothing is analysed the same way
 // when it is a predicate with no rows itself. No `vscode` import.
 import { runVlite } from "../vadalog/localCheck";
+import { valueLiteral } from "./localRun";
 import { predicateDefinitions } from "../vadalog/symbols";
+
+export interface DroppedRow {
+  /** The row as it was before the step: variable → value. */
+  values: Record<string, unknown>;
+  /** Why the step dropped it: 'exposed("C-1", "P-2") holds', 'no b(3)', 'B > 100000 fails (B = 500)'. */
+  reason: string;
+  /** For a negation: the fact that blocked the row, as a Vadalog literal (it can be explained). */
+  blocking?: string;
+}
 
 export interface WhyEmptyStep {
   text: string;
+  /** The rows this step removed (up to DROPPED_SHOWN), when it removed any. */
+  dropped?: { count: number; rows: DroppedRow[] };
   /** Rows matching the rule body up to and including this step; undefined when not measured. */
   count?: number;
   /** For an atom: the rows it matches on its own (low here, high above: the join is what drops). */
@@ -38,6 +50,8 @@ export interface WhyEmpty {
 }
 
 const QUOTES = new Set(['"', "'", "`"]);
+/** Dropped rows listed per step. */
+export const DROPPED_SHOWN = 20;
 
 /** Split at top-level occurrences of `sep` (outside brackets and quotes). */
 function splitTop(text: string, isSep: (text: string, i: number) => number): string[] {
@@ -95,8 +109,42 @@ function stepPredicate(step: string): string | undefined {
 
 interface RunAnswer {
   ok: boolean;
-  outputs?: Record<string, { count: number }>;
+  outputs?: Record<string, { count: number; rows?: unknown[][] }>;
   error?: { message: string };
+}
+
+/** Rows of `names` (at most `limit` each) and their counts. */
+async function rowsOf(bin: string, program: string, names: string[], params: string[], limit: number, signal?: AbortSignal) {
+  const outputs = names.map((n) => `@output("${n}").`).join("\n");
+  const stdout = await runVlite(bin, ["run", "-", "--json", "--limit", String(limit), ...params], `${program}\n${outputs}\n`, signal);
+  const answer = JSON.parse(stdout) as RunAnswer;
+  if (!answer.ok) throw new Error(answer.error?.message ?? "the probes did not run");
+  return answer.outputs ?? {};
+}
+
+/** `text` with each variable in `values` written as its value (outside strings). */
+function substitute(text: string, values: Record<string, unknown>): string {
+  return text.replace(/("(?:[^"\\]|\\.)*")|(?<![A-Za-z0-9_$#:])([A-Z][A-Za-z0-9_]*)(?![A-Za-z0-9_]*\s*\()/g, (whole, str, name) => {
+    if (str || !(name in values)) return whole;
+    return valueLiteral(values[name]) ?? whole;
+  });
+}
+
+/** A plain value for a label: strings unquoted. */
+const plain = (v: unknown) => (typeof v === "string" ? v : (valueLiteral(v) ?? "_"));
+
+/** The label of a dropped row: its value, or `X = 1, Y = "a"`. */
+export function droppedLabel(values: Record<string, unknown>): string {
+  const entries = Object.entries(values);
+  const text = entries.length === 1 ? plain(entries[0][1]) : entries.map(([k, v]) => `${k} = ${plain(v)}`).join(", ");
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+}
+
+/** An atom's predicate and argument texts: "exposed(C, _)" → ["exposed", ["C", "_"]]. */
+function atomParts(atom: string): [string, string[]] | undefined {
+  const m = /^([a-z][A-Za-z0-9_]*)\s*\((.*)\)\s*$/s.exec(atom.trim());
+  if (!m) return undefined;
+  return [m[1], splitTop(m[2], (t, i) => (t[i] === "," ? 1 : 0))];
 }
 
 async function counts(bin: string, program: string, names: string[], params: string[], signal?: AbortSignal) {
@@ -146,6 +194,77 @@ export async function whyEmpty(
       return { line, text: text.replace(/\s+/g, " ").trim(), split };
     });
 
+    /**
+     * For each step that lost rows, which ones and why: the rows of the prefix before it with no
+     * match after it (__drop), and for a negation, the facts that blocked them (__block). One run.
+     */
+    const dropped = async (ruleSteps: WhyEmptyStep[][], probeRules: string[]) => {
+      const extra: string[] = [];
+      const names: string[] = [];
+      const jobs: { r: number; s: number; prevVars: string[]; atom?: string; atomArgs?: string[]; atomName?: string }[] = [];
+      ruleSteps.forEach((steps, r) => {
+        const body = steps.map((st) => st.text);
+        steps.forEach((step, s) => {
+          const before = s > 0 ? steps[s - 1].count : undefined;
+          if (before === undefined || step.count === undefined || step.count >= before) return;
+          const prevVars = variables(body.slice(0, s).join(", "));
+          const curVars = variables(body.slice(0, s + 1).join(", "));
+          if (!prevVars.length) return;
+          const vars = prevVars.join(", ");
+          extra.push(`__keep_r${r}_s${s}(${vars}) <- __why_r${r}_s${s}(${curVars.length ? curVars.join(", ") : "1"}).`);
+          extra.push(`__drop_r${r}_s${s}(${vars}) <- __why_r${r}_s${s - 1}(${vars}), not __keep_r${r}_s${s}(${vars}).`);
+          names.push(`__drop_r${r}_s${s}`);
+          const job: (typeof jobs)[number] = { r, s, prevVars };
+          const negated = /^(?:~|not\s+)(.*)$/s.exec(step.text)?.[1];
+          if (negated) {
+            // Name each `_` so the blocking fact comes back whole.
+            let n = 0;
+            const atom = negated.replace(/(?<![A-Za-z0-9_])_(?![A-Za-z0-9_])/g, () => `ZzAny${n++}`);
+            const parts = atomParts(atom);
+            if (parts) {
+              const head = [...new Set([...prevVars, ...variables(atom)])];
+              extra.push(`__block_r${r}_s${s}(${head.join(", ")}) <- __drop_r${r}_s${s}(${vars}), ${atom}.`);
+              names.push(`__block_r${r}_s${s}`);
+              Object.assign(job, { atom, atomName: parts[0], atomArgs: parts[1] });
+            }
+          }
+          jobs.push(job);
+        });
+      });
+      if (!jobs.length) return;
+      let outputs: Record<string, { count: number; rows?: unknown[][] }>;
+      try {
+        outputs = await rowsOf(bin, `${program}\n${probeRules.join("\n")}\n${extra.join("\n")}`, names, flags, 100, signal);
+      } catch {
+        return; // counts stand without the rows
+      }
+      for (const job of jobs) {
+        const step = ruleSteps[job.r][job.s];
+        const drop = outputs[`__drop_r${job.r}_s${job.s}`];
+        if (!drop) continue;
+        const block = outputs[`__block_r${job.r}_s${job.s}`];
+        const blockVars = block && job.atom ? [...new Set([...job.prevVars, ...variables(job.atom)])] : [];
+        const rows = (drop.rows ?? []).slice(0, DROPPED_SHOWN).map((row): DroppedRow => {
+          const values = Object.fromEntries(job.prevVars.map((v, i) => [v, row[i]]));
+          if (job.atomName && job.atomArgs) {
+            const hit = (block?.rows ?? []).find((b) => job.prevVars.every((v, i) => JSON.stringify(b[i]) === JSON.stringify(row[i])));
+            if (hit) {
+              const bound = Object.fromEntries(blockVars.map((v, i) => [v, hit[i]]));
+              const args = job.atomArgs.map((a) => (/^[A-Z]/.test(a.trim()) ? (valueLiteral(bound[a.trim()]) ?? a) : a.trim()));
+              const blocking = `${job.atomName}(${args.join(", ")})`;
+              return { values, reason: `${blocking} holds`, blocking };
+            }
+            return { values, reason: `${substitute(step.text.replace(/^(~|not\s+)/, ""), values)} holds` };
+          }
+          if (stepPredicate(step.text)) return { values, reason: `no ${substitute(step.text, values)}` };
+          const used = variables(step.text).filter((v) => v in values);
+          const shown = used.map((v) => `${v} = ${valueLiteral(values[v]) ?? "_"}`).join(", ");
+          return { values, reason: `${step.text} fails${shown ? ` (${shown})` : ""}` };
+        });
+        step.dropped = { count: drop.count, rows };
+      }
+    };
+
     let rowCounts: Record<string, number> = {};
     let note: string | undefined;
     try {
@@ -158,12 +277,17 @@ export async function whyEmpty(
     if (total !== undefined && total > 0) result.rows = total;
     if (!rules.length) result.inputOnly = true;
 
-    for (const [r, rule] of parsed.entries()) {
-      const steps: WhyEmptyStep[] = (rule.split?.body ?? []).map((text, s) => ({
+    const ruleSteps: WhyEmptyStep[][] = parsed.map((rule, r) =>
+      (rule.split?.body ?? []).map((text, s) => ({
         text,
         count: rowCounts[`__why_r${r}_s${s}`],
         alone: s === 0 ? rowCounts[`__why_r${r}_s0`] : rowCounts[`__why_r${r}_a${s}`],
-      }));
+      })),
+    );
+    if (!note) await dropped(ruleSteps, parts);
+
+    for (const [r, rule] of parsed.entries()) {
+      const steps = ruleSteps[r];
       // Follow the first step that matches nothing even on its own: its predicate is empty too.
       const first = steps.findIndex((s) => s.count === 0);
       const dep = first >= 0 ? stepPredicate(steps[first].text) : undefined;

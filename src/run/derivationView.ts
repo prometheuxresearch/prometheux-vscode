@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as vscode from "vscode";
 import { predicateDefinitions } from "../vadalog/symbols";
 import { type ExplainNode, type SourceSpan, sourceOf } from "./localRun";
-import type { WhyEmpty } from "./whyEmpty";
+import { droppedLabel, type WhyEmpty, type WhyEmptyStep } from "./whyEmpty";
 
 const EXPLAIN_ICONS: Record<ExplainNode["kind"], string> = {
   rule: "symbol-function",
@@ -30,6 +30,8 @@ interface Node {
   tooltip?: vscode.MarkdownString;
   icon: vscode.ThemeIcon;
   place?: Place;
+  /** Run on click instead of opening `place`. */
+  command?: vscode.Command;
   children: Node[];
   depth: number;
 }
@@ -99,7 +101,8 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
     item.iconPath = node.icon;
     item.description = node.description;
     item.tooltip = node.tooltip;
-    if (node.place) {
+    if (node.command) item.command = node.command;
+    else if (node.place) {
       const position = new vscode.Position(Math.max(node.place.line - 1, 0), 0);
       item.command = {
         command: "vscode.open",
@@ -219,7 +222,7 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
                 : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed")),
           place,
           depth: depth + 2,
-          children: step.empty ? [this.whyEmptyNode(step.empty, depth + 3)] : [],
+          children: [...this.droppedNodes(step, depth + 3), ...(step.empty ? [this.whyEmptyNode(step.empty, depth + 3)] : [])],
         };
       });
       if (rule.note) steps.push(note(rule.note, "warning"));
@@ -236,11 +239,14 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
         if (lost > 0 && (!worst || lost > worst.lost)) worst = { text: step.text, lost };
       });
       const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
+      const losing = rule.steps.filter((st, i) => i > 0 && st.count !== undefined && rule.steps[i - 1].count !== undefined && st.count < (rule.steps[i - 1].count as number));
+      const grows = rule.steps.some((st, i) => i > 0 && st.count !== undefined && st.count > (rule.steps[i - 1].count ?? Infinity));
+      const by = worst ? (losing.length > 1 ? `most dropped by ${short(worst.text)} (${worst.lost.toLocaleString()})` : `${worst.lost.toLocaleString()} dropped by ${short(worst.text)}`) : "";
       let fires = "";
-      if (last === 0) fires = ` · never fires${worst ? ` (rows run out at ${short(worst.text)})` : ""}`;
+      if (last === 0) fires = ` · never fires${worst ? ` (${first !== undefined ? `all ${first.toLocaleString()} dropped` : "rows run out"}${losing.length > 1 ? ", most" : ""} by ${short(worst.text)})` : ""}`;
       else if (last !== undefined) {
-        fires = ` · → ${plural(last, "row")}`;
-        if (worst && first !== undefined) fires += ` (${first.toLocaleString()} → ${last.toLocaleString()}, most lost at ${short(worst.text)})`;
+        if (worst && first !== undefined && !grows) fires = ` · ${last.toLocaleString()} of ${first.toLocaleString()} kept · ${by}`;
+        else fires = ` · → ${plural(last, "row")}${worst && first !== undefined ? ` (${first.toLocaleString()} → ${last.toLocaleString()}, ${by})` : ""}`;
       }
       children.push({
         label: rule.text.length > 90 ? `${rule.text.slice(0, 89)}…` : rule.text,
@@ -260,6 +266,28 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
       depth,
       children,
     };
+  }
+
+  /** The rows a step dropped, each with why; a negation's blocking fact explains itself on click. */
+  private droppedNodes(step: WhyEmptyStep, depth: number): Node[] {
+    if (!step.dropped) return [];
+    const nodes: Node[] = step.dropped.rows.map((row) => {
+      const tooltip = new vscode.MarkdownString();
+      tooltip.appendMarkdown(`Dropped by \`${step.text}\`: ${row.reason}.`);
+      if (row.blocking) tooltip.appendMarkdown("\n\nClick to see why it holds.");
+      return {
+        label: droppedLabel(row.values),
+        description: `dropped: ${row.reason}`,
+        tooltip,
+        icon: new vscode.ThemeIcon(row.blocking ? "question" : "remove"),
+        command: row.blocking ? { command: "prometheux.explainFact", title: "Why does it hold?", arguments: [row.blocking] } : undefined,
+        depth,
+        children: [],
+      };
+    });
+    const more = step.dropped.count - step.dropped.rows.length;
+    if (more > 0) nodes.push({ label: `… ${more.toLocaleString()} more`, icon: new vscode.ThemeIcon("ellipsis"), depth, children: [] });
+    return nodes;
   }
 
   dispose(): void {

@@ -67,3 +67,30 @@ test("ownership: a filter step that removes everything", withVlite, async () => 
   assert.equal(last.count, 0);
   assert.ok(transfer.at(-2).count > 0, JSON.stringify(transfer));
 });
+
+test("dropped rows: a negation names its blocking fact, a filter its values, a join what is missing", withVlite, async () => {
+  const dropped = async (program, pred, step) => (await whyEmpty(BIN, program, pred)).rules[0].steps[step].dropped;
+  const negation = await dropped('owned(1). owned(2). owned(3). exposed(2, "p").\nclean(C) <- owned(C), ~exposed(C, _).\n', "clean", 1);
+  assert.deepEqual(negation, { count: 1, rows: [{ values: { C: 2 }, reason: 'exposed(2, "p") holds', blocking: 'exposed(2, "p")' }] });
+  const filter = await dropped("account(1, 500). account(2, 5000).\nhuge(X) <- account(X, B), B > 100000.\n", "huge", 1);
+  assert.deepEqual(filter.rows.map((r) => r.reason), ["B > 100000 fails (B = 500)", "B > 100000 fails (B = 5000)"]);
+  const join = await dropped("a(1). a(2). b(2).\nr(X) <- a(X), b(X).\n", "r", 1);
+  assert.deepEqual(join, { count: 1, rows: [{ values: { X: 1 }, reason: "no b(1)" }] });
+});
+
+test("ownership: who drops out of the risk report, and which companies are not clean", withVlite, async () => {
+  const ROOT = new URL("../../samples/editor-tour/ownership/", import.meta.url).pathname;
+  const files = readdirSync(ROOT).map((f) => ({ label: f, path: join(ROOT, f), text: readFileSync(join(ROOT, f), "utf8") }));
+  const entry = files.find((f) => f.label === "risk.vada");
+  const assembly = await assemble(BIN, entry, async (n) => files.filter((f) => f !== entry && predicateDefinitions(f.text).some((d) => d.name === n)));
+  // 5 of the 11 sanctioned people control no company: they drop out at exposed_count.
+  const report = (await whyEmpty(BIN, assembly.program, "risk_report")).rules[0].steps;
+  const atCount = report.find((s) => s.text === "exposed_count(P, Companies)");
+  assert.equal(atCount.dropped.count, 5);
+  assert.ok(atCount.dropped.rows.every((r) => r.reason === `no exposed_count(${JSON.stringify(r.values.P)}, Companies)`));
+  assert.ok(atCount.dropped.rows.some((r) => r.values.Owner === "Nicholas Ruiz"));
+  // 8 companies are not clean: each with the exposed fact that blocks it.
+  const clean = (await whyEmpty(BIN, assembly.program, "clean")).rules[0].steps[1];
+  assert.equal(clean.dropped.count, 8);
+  assert.ok(clean.dropped.rows.every((r) => /^exposed\("C-\d+", "P-\d+"\)$/.test(r.blocking)));
+});

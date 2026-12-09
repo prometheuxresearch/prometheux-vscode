@@ -311,6 +311,11 @@
         "icon": "$(list-filter)"
       },
       {
+        "command": "prometheux.explainFact",
+        "title": "Why Does This Fact Hold?",
+        "category": "Prometheux"
+      },
+      {
         "command": "prometheux.chooseRunTarget",
         "title": "Choose Where ▶ Run Runs This File",
         "category": "Prometheux"
@@ -551,6 +556,10 @@
         {
           "command": "prometheux.whyEmpty",
           "when": "editorLangId == vadalog && resourceScheme == file"
+        },
+        {
+          "command": "prometheux.explainFact",
+          "when": "false"
         }
       ],
       "editor/context": [

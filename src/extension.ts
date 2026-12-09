@@ -325,6 +325,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       if (document?.languageId === "vadalog" && runTargetOf(document.uri).target === "local") return localRunner.run(document.uri);
       return runner.runActiveEditor();
     }),
+    command("prometheux.explainFact", (fact?: unknown) => (typeof fact === "string" ? localRunner.explainFact(fact) : undefined)),
     command("prometheux.whyEmpty", (predicate?: unknown) => localRunner.whyEmpty(typeof predicate === "string" ? predicate : undefined)),
     command("prometheux.chooseRunTarget", (uri?: vscode.Uri) => runTargets.choose(uri instanceof vscode.Uri ? uri : undefined)),
     // From the editor (title button, Cmd/Ctrl+Alt+Enter) or the Local view.
