@@ -48,6 +48,23 @@ export function rowsBlock(columns: string[], types: string[] | undefined, rows: 
   return [line(columns), widths.map((w) => "─".repeat(w)).join("  "), ...cells.map(line)].join("\n");
 }
 
+/**
+ * Whether column `col` of `line` is code a predicate can be named in: not in a `%` comment, and
+ * not in a string unless the line is an annotation (`@output("reach")`).
+ */
+export function inCode(line: string, col: number): boolean {
+  let quote: string | undefined;
+  for (let i = 0; i < col; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = undefined;
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "%") return false;
+  }
+  return !quote || line.trimStart().startsWith("@");
+}
+
 /** A command link for trusted markdown. */
 function commandLink(label: string, command: string, args: unknown[]): string {
   return `[${label}](command:${command}?${encodeURIComponent(JSON.stringify(args))})`;
@@ -71,7 +88,7 @@ export class VadalogHoverProvider implements vscode.HoverProvider, vscode.Dispos
 
   async provideHover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined> {
     const range = document.getWordRangeAtPosition(position, WORD);
-    if (!range) return undefined;
+    if (!range || !inCode(document.lineAt(position.line).text, range.start.character)) return undefined;
     const after = document.getText(new vscode.Range(range.end, range.end.translate(0, 1)));
     if (after === ":") return undefined; // math:abs — a namespace
     const name = document.getText(range);

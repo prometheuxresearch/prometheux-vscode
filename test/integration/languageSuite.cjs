@@ -332,6 +332,14 @@ function liveTests() {
     assert.match(await hover(1, "e(X"), /Defined by 1 fact from \[good\.vada:1\]/);
     // From inside @output("…").
     assert.match(await hover(2, "reach"), /\*\*reach\*\* · 1 row/);
+    // Not in comments, nor in a plain string.
+    const commented = await vscode.workspace.openTextDocument({ language: "vadalog", content: '% reach is in a comment\nx(1, "reach").\n' });
+    const none = async (line, col) =>
+      ((await vscode.commands.executeCommand("vscode.executeHoverProvider", commented.uri, new vscode.Position(line, col))) ?? [])
+        .flatMap((h) => h.contents.map((c) => (typeof c === "string" ? c : c.value)))
+        .filter((t) => t.includes("**reach**"));
+    assert.deepStrictEqual(await none(0, 4), []);
+    assert.deepStrictEqual(await none(1, 8), []);
   });
 
   test("pin a predicate's rows: ✓ while they match, ✗ with the diff when an edit changes them", async () => {
