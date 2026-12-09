@@ -1,0 +1,18 @@
+% Money between companies, built on control.vada.
+
+% Large transfers between two companies with the same ultimate owner.
+@param("min_amount", 250000.0).
+internal_transfer(T, P, From, To, A) <-
+    transfer(T, From, To, A, _), ubo(P, From), ubo(P, To), From != To, A >= ${min_amount}.
+
+% Per owner: how much moved between their own companies, and in how many transfers.
+internal_sum(P, Sum) <- internal_transfer(T, P, _, _, A), Sum = msum(A, <T>).
+internal_total(P, Total) <- internal_sum(P, Sum), Total = math:round(Sum, 2).
+internal_count(P, N) <- internal_transfer(T, P, _, _, _), N = mcount(T, <T>).
+
+% Clusters of companies tied together by transfers over 2M (a graph function).
+big_link(X, Y) <- transfer(_, X, Y, A, _), A > 2000000.0.
+big_link(Y, X) <- big_link(X, Y).
+money_cluster(C, Id, Members) <- #CC(big_link, "component_id=true").
+
+@output("internal_total").

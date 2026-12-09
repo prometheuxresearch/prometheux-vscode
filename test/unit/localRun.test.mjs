@@ -22,7 +22,7 @@ const withVlite = { skip: available ? false : "vlite with `parse` is not install
 
 // The editor tour as a workspace.
 const ROOT = new URL("../../samples/editor-tour/", import.meta.url).pathname;
-const tour = ["good", "broken"].flatMap((dir) =>
+const tour = ["good", "broken", "ownership"].flatMap((dir) =>
   readdirSync(join(ROOT, dir)).map((f) => ({ label: `${dir}/${f}`, path: join(ROOT, dir, f), text: readFileSync(join(ROOT, dir, f), "utf8") })),
 );
 const file = (label) => tour.find((f) => f.label === label);
@@ -112,4 +112,26 @@ test("rows of a program without @output can be explained too", withVlite, async 
   const tree = await explainLocal(BIN, "e(1, 2). e(2, 3).\nreach(X, Y) <- e(X, Y).\nreach(X, Z) <- reach(X, Y), e(Y, Z).\n", "reach(1, 3)");
   assert.equal(tree.kind, "rule");
   assert.equal(tree.rule.line, 3);
+});
+
+test("ownership: the risk report, and a control chain unfolded through an aggregate", withVlite, async () => {
+  const inOwnership = async (name) => (await definers(name)).filter((f) => f.label.startsWith("ownership/"));
+  const assembly = await assemble(BIN, file("ownership/risk.vada"), inOwnership);
+  assert.deepEqual(assembly.included.sort(), ["ownership/control.vada", "ownership/inputs.vada"]);
+  const run = await runLocal(BIN, assembly.program, 1000);
+  const rows = run.evaluation.resultSet.risk_report;
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows[0], ["Gregory Ramos", "PA", 2, 15408930.9]);
+
+  const tree = await explainLocal(BIN, assembly.program, factLiteral("risk_report", rows[0], run.evaluation.types.risk_report));
+  const all = [];
+  const walk = (n) => (all.push(n), n.children.forEach(walk));
+  walk(tree);
+  // C-0475 is controlled through C-0478: the company_share row behind it is in the tree.
+  assert.ok(all.some((n) => n.fact === 'company_share("C-0478", "C-0475", 0.73)' && n.kind === "input"));
+  assert.ok(all.some((n) => n.predicate === "total_share" && n.contributors_listed === true && n.children.length > 0));
+  // money_out joins exposed with transfer: its 19 contributions are counted, not listed.
+  const moneyOut = all.find((n) => n.predicate === "money_out");
+  assert.equal(moneyOut.contributors_listed, false);
+  assert.equal(moneyOut.contributions, 19);
 });

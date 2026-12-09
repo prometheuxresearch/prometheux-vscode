@@ -164,10 +164,13 @@ export function factLiteral(predicate: string, row: unknown[], types: string[] =
 export interface ExplainNode {
   fact: string;
   predicate: string;
-  kind: "fact" | "input" | "rule" | "aggregate" | "graph";
+  /** "cycle": a fact already on the path above (an aggregate's contributors can lead back). */
+  kind: "fact" | "input" | "rule" | "aggregate" | "graph" | "cycle";
   rule?: { line: number; col: number; text: string };
   source?: string;
   contributions?: number;
+  /** For aggregates: whether the contributing facts are the children (exact rules only). */
+  contributors_listed?: boolean;
   truncated?: boolean;
   children: ExplainNode[];
 }

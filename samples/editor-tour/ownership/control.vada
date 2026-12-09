@@ -1,0 +1,20 @@
+% Company control, the classic Vadalog program. X controls Y when the shares of Y that X
+% holds directly, plus those held by companies X already controls, add up to more than 50%.
+% It is recursive and aggregates inside the recursion: ? on a ubo row shows the whole chain.
+
+% One ownership relation for people and companies.
+own(X, Y, S) <- person_share(X, Y, S).
+own(X, Y, S) <- company_share(X, Y, S), X != Y.
+
+controls(X, X) <- own(X, _, _).
+has_shares(X, Z, Y, S) <- controls(X, Z), own(Z, Y, S).
+total_share(X, Y, T) <- has_shares(X, Z, Y, S), T = msum(S, <Z>).
+controls(X, Y) <- total_share(X, Y, T), T > 0.5.
+
+% Ultimate beneficial owner: the people at the top of each chain.
+ubo(P, C) <- controls(P, C), person(P, _, _, _), company(C, _, _).
+
+% How many companies each person ends up controlling.
+empire(P, N) <- ubo(P, C), N = mcount(C, <C>).
+
+@output("ubo").

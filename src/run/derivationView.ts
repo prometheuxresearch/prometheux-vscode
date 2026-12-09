@@ -12,6 +12,7 @@ const ICONS: Record<ExplainNode["kind"], string> = {
   graph: "type-hierarchy",
   fact: "symbol-constant",
   input: "database",
+  cycle: "debug-step-back",
 };
 
 interface Node {
@@ -88,8 +89,12 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
     switch (explain.kind) {
       case "rule":
         return `rule${at}${explain.truncated ? " · deeper steps not shown" : ""}`;
-      case "aggregate":
-        return `aggregate of ${explain.contributions ?? "?"} contribution(s)${at}`;
+      case "aggregate": {
+        const unlisted = explain.contributors_listed === false ? " (not listed: the rule joins or filters)" : "";
+        return `aggregate of ${explain.contributions ?? "?"} contribution(s)${unlisted}${at}`;
+      }
+      case "cycle":
+        return "already explained above";
       case "graph":
         return `graph function${at}`;
       case "input":

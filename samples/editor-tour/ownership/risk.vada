@@ -1,0 +1,21 @@
+% The risk report, built on control.vada (and inputs.vada).
+
+sanctioned(P) <- person(P, _, _, 1).
+
+% Companies a sanctioned person controls, directly or through a chain.
+exposed(C, P) <- ubo(P, C), sanctioned(P).
+
+% Companies with an owner on record and no sanctioned owner anywhere up the chain.
+owned(C) <- ubo(_, C).
+clean(C) <- owned(C), ~exposed(C, _).
+
+% Per sanctioned owner: how many companies they control, and how much money those sent out.
+exposed_count(P, N) <- exposed(C, P), N = mcount(C, <C>).
+money_out(P, Sum) <- exposed(C, P), transfer(T, C, _, A, _), Sum = msum(A, <T>).
+
+risk_report(Owner, Country, Companies, MoneyOut) <-
+    sanctioned(P), person(P, Owner, Country, _), exposed_count(P, Companies),
+    money_out(P, Sum), MoneyOut = math:round(Sum, 2).
+
+@output("risk_report").
+@post("risk_report", "orderby(-4)").

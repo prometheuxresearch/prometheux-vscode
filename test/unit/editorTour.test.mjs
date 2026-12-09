@@ -22,7 +22,7 @@ try {
 const withVlite = { skip: available ? false : "vlite with `parse` is not installed" };
 
 const ROOT = new URL("../../samples/editor-tour/", import.meta.url).pathname;
-const files = ["good", "broken"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((f) => `${dir}/${f}`));
+const files = ["good", "broken", "ownership"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((f) => `${dir}/${f}`));
 const text = Object.fromEntries(files.map((f) => [f, readFileSync(join(ROOT, f), "utf8")]));
 const defined = Object.fromEntries(files.map((f) => [f, new Set(predicateDefinitions(text[f]).map((d) => d.name))]));
 
@@ -60,6 +60,10 @@ const EXPECTED = {
   "broken/typo_predicate.vada": ["warning 4:16 reprots_to has no facts and no rules"],
   "broken/typo_function.vada": ["warning 4:42 to_uper"],
   "broken/annotation.vada": ["error 4:1 @ouptut"],
+  "ownership/inputs.vada": [],
+  "ownership/control.vada": [],
+  "ownership/flows.vada": [],
+  "ownership/risk.vada": [],
 };
 
 test("every tour file is listed here", () => {
