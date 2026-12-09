@@ -181,7 +181,9 @@ export async function explainLocal(
   signal?: AbortSignal,
 ): Promise<ExplainNode> {
   const flags = Object.entries(params).flatMap(([name, v]) => ["--param", `${name}=${v}`]);
-  const stdout = await runVlite(bin, ["explain", "-", fact, "--json", "--depth", "40", ...flags], program, signal);
+  // As in runLocal: a program without @output is run with --all.
+  const all = outputs(program).size === 0 ? ["--all"] : [];
+  const stdout = await runVlite(bin, ["explain", "-", fact, "--json", "--depth", "40", ...all, ...flags], program, signal);
   let answer: { ok: boolean; tree?: ExplainNode; error?: { message: string } };
   try {
     answer = JSON.parse(stdout);

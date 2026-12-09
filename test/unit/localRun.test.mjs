@@ -107,3 +107,9 @@ test("why is Ada's row here: each step points at its own file and line", withVli
   assert.equal(at(step("payroll_under")), `good/payroll.vada:${lineOf("good/payroll.vada", "payroll_under(M, Total) :-")}`);
   await assert.rejects(explainLocal(BIN, assembly.program, 'manager_report("Nobody", "x", 1, 1)', { as_of: "1" }), /not derived/);
 });
+
+test("rows of a program without @output can be explained too", withVlite, async () => {
+  const tree = await explainLocal(BIN, "e(1, 2). e(2, 3).\nreach(X, Y) <- e(X, Y).\nreach(X, Z) <- reach(X, Y), e(Y, Z).\n", "reach(1, 3)");
+  assert.equal(tree.kind, "rule");
+  assert.equal(tree.rule.line, 3);
+});
