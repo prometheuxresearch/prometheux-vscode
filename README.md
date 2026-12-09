@@ -135,6 +135,11 @@ not on your PATH. Everything else works without it.
   first. "Since saved" compares with the same run on the file as saved on disk, so it survives a
   window reload; saving clears it. Off for a file whose run takes over 2 s or that needs the
   engine (a click turns it back on); `prometheux.live.enabled` turns it off everywhere.
+- **Explore results** in the Results panel: filter rows as you type, click a column to sort (its
+  header tooltip has distinct values and min/max), and switch a table to **Chart** (a bar per row
+  for a numeric column, largest first, value at the tip, hover for details) or **Graph** (the first
+  two columns as nodes, each row an edge; click a node to focus on its edges). Colors follow the
+  editor theme.
 - **Scratch console** (🧪 in the editor title): a side document whose rules run against everything
   the file derives, live, results in Results. Ask ad-hoc questions without touching the file.
 - **Run Locally** (⚡ in the editor title, Cmd/Ctrl+Alt+Enter): runs the file on vadalog-lite in

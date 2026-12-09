@@ -13,6 +13,8 @@
   (vadalog-lite in the background), with what your unsaved edits added and removed since the last
   save; click for the rows with the changes highlighted.
 - **Scratch console**: ad-hoc rules next to a file, run live against everything it derives.
+- **Explore results**: filter and sort any table (column stats on hover), and view it as a bar
+  chart or, for a relation, as a graph you can focus node by node.
 - **Run Locally** (⚡, Cmd/Ctrl+Alt+Enter): a Vadalog file on vadalog-lite in milliseconds, no
   account or compute, results in the Results panel. Pulls in the workspace files that define the
   predicates it uses, asks for runtime `${parameters}` once, reads local CSV binds and writes

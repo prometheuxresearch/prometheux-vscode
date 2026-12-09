@@ -35,6 +35,10 @@ each). Lists over the row cap (`prometheux.results.maxRows`, 1,000) compare coun
 save to make it the new baseline. **Scratch:** click 🧪 in the editor title and type
 `sanctioned_ubo(P, C) <- ubo(P, C), person(P, _, _, 1).`: the answer shows in Results as you type.
 
+**Explore:** click the `price` lens in `playground.vada` (or run any file), type `LON` in the filter,
+click the `P` header to sort, then **Chart** for the prices as bars and **Graph** for the routes as a
+network; click a city to focus on its connections.
+
 **Run it:** in `report.vada`, click ⚡ in the editor title (or Cmd/Ctrl+Alt+Enter). It pulls in
 `people.vada`, `org.vada` and `payroll.vada`, asks for `as_of` (any value, e.g. `2026-12-08`), and the
 Results panel shows four managers, Ada first with a team of 6 and 730,000 of payroll. ⚡ on
