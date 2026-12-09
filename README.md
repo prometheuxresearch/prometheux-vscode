@@ -125,6 +125,28 @@ not on your PATH. Everything else works without it.
 - **Code completion**: annotations, aggregations, built-in and namespaced functions, graph
   primitives (`#TC`, `#CC`, `#PR`, …) and the predicates defined in the open file, following the
   Prometheux Vadalog grammar reference.
+- **Go to Definition** (F12, or Cmd/Ctrl+click) on a predicate: its rules, facts and `@bind`
+  source in the open file, or in the workspace's other Vadalog files when the file doesn't define
+  it (the concepts of a downloaded ontology). Works on files that don't parse yet, and from inside
+  annotation strings such as `@output("reach")`.
+- **Run Locally** (⚡ in the editor title, Cmd/Ctrl+Alt+Enter): runs the file on vadalog-lite in
+  milliseconds, no account or compute, rows in the Results panel. Workspace files that define
+  predicates the file uses are pulled in (their `@output`s left out), runtime `${parameters}` are
+  asked for once and remembered, and nothing is written: `@output` binds are skipped. Local CSV
+  binds are read; connectors and SQL/Cypher bodies need the engine (▶ Run).
+- **Why is this row here?** After a local run, hover a row in Results and click its **?**: the
+  **Why is this row here?** view (next to Results) shows how it was derived, step by step: each
+  rule, aggregate, fact and input row, with the file and line it comes from. Click a step to open
+  it, in whichever workspace file it lives.
+- **Local or platform, per file or folder**: ▶ Run follows each file's run target, shown in the
+  status bar (`$(zap) Local` / `$(cloud) Platform`). Click it to always run this file, any folder
+  it sits in, or every file in the workspace, locally or on the platform. The choices are rules in the workspace settings
+  (`prometheux.run.targets`, e.g. `{ "scratch/**": "local", "reports/monthly.vada": "platform" }`):
+  an exact path beats a folder, the longest pattern wins, and `prometheux.run.defaultTarget` covers
+  the rest. Platform concepts always run on the platform. A local run that meets what only the
+  engine runs offers to run it on the platform (once or always).
+- **Try it all** with [`samples/editor-tour`](samples/editor-tour/README.md): good files that build
+  on each other, and broken ones with one mistake each.
 - **Foundry osdk binds**: in a workspace with a Foundry ontology (the `ontology-metadata.json`
   that `foundry generate-osdk` writes under `osdk-output/`), the target of
   `@bind("…", "osdk", "…", "")` completes with its object types and actions. Choosing one writes
@@ -134,6 +156,13 @@ not on your PATH. Everything else works without it.
   machine list with live status, pick one, or start / stop machines from the list. Before a run,
   a stopped machine is offered to start. Hidden on platforms without compute pools (e.g. local
   development).
+- **Checked while you type**, locally and without an account, by
+  [vadalog-lite](https://github.com/prometheuxresearch/vadalog-lite) (`vlite`): syntax errors,
+  predicates used with different arities, unbound head variables, variables used once,
+  predicates that are always empty. It reads no data. What only the engine runs (connectors such
+  as `@qbind` or a database `@bind`, SQL and Cypher rule bodies, functions like `as_date`) is shown
+  as information, not as an error. Needs `vlite` 0.1 with `vlite parse`: on your PATH or set
+  `prometheux.localCheck.vlitePath`; without it the local check stays off.
 - **Validation on save** by the platform's own validator.
 
 ## Accounts
@@ -237,7 +266,10 @@ program are exchanged.
 | `prometheux.results.maxRows` | `1000` | Rows rendered per table for evaluated programs. |
 | `prometheux.results.reveal` | `true` | Reveal the Results panel when a run starts. |
 | `prometheux.validateOnSave` | `true` | Validate on the platform when saving. |
-| `prometheux.languageServer.diagnostics` | `false` | Show the local language server's diagnostics (see below). |
+| `prometheux.run.defaultTarget` | `platform` | Where ▶ runs a workspace file no rule covers: `platform` or `local`. |
+| `prometheux.run.targets` | `{}` | Where ▶ runs files, by path or glob: `{ "<path or glob>": "local" \| "platform" }`. |
+| `prometheux.localCheck.enabled` | `true` | Check Vadalog while you type with vadalog-lite. |
+| `prometheux.localCheck.vlitePath` | *(empty)* | The `vlite` binary; empty = the one shipped with the extension, else `vlite` on PATH. |
 | `prometheux.pxPath` | `px` | The px CLI, for downloading ontologies. |
 | `prometheux.run.maxParallel` | `4` | Most files running at once on a Foundry account (Prometheux runs them one at a time). |
 | `prometheux.assistant.url` | `https://vadalog.onpx.ai` | The Vadalog AI service the assistant calls. |

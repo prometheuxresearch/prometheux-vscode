@@ -94,6 +94,10 @@
           "id": "prometheux.results",
           "type": "webview",
           "name": "Results"
+        },
+        {
+          "id": "prometheux.derivation",
+          "name": "Why is this row here?"
         }
       ]
     },
@@ -121,6 +125,10 @@
         "view": "prometheux.local",
         "when": "workspaceFolderCount > 0",
         "contents": "This workspace has no files yet.\n[New Vadalog File](command:prometheux.newVadalogFile)"
+      },
+      {
+        "view": "prometheux.derivation",
+        "contents": "Run a Vadalog file locally (⚡), then click the ? next to a row in Results to see how it was derived: each rule, fact and input, linked to where it is written."
       }
     ],
     "commands": [
@@ -289,6 +297,17 @@
         "title": "Run Vadalog",
         "category": "Prometheux",
         "icon": "$(play)"
+      },
+      {
+        "command": "prometheux.runLocally",
+        "title": "Run Locally (vadalog-lite)",
+        "category": "Prometheux",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "prometheux.chooseRunTarget",
+        "title": "Choose Where ▶ Run Runs This File",
+        "category": "Prometheux"
       }
     ],
     "menus": {
@@ -459,12 +478,22 @@
           "command": "prometheux.runFiles",
           "when": "view == prometheux.local && (viewItem == localFile.vadalog || viewItem == localFolder)",
           "group": "1_run@1"
+        },
+        {
+          "command": "prometheux.runLocally",
+          "when": "view == prometheux.local && viewItem == localFile.vadalog",
+          "group": "1_run@2"
         }
       ],
       "editor/title": [
         {
           "command": "prometheux.run",
           "when": "resourceLangId == vadalog || resourceScheme == prometheux",
+          "group": "navigation"
+        },
+        {
+          "command": "prometheux.runLocally",
+          "when": "resourceLangId == vadalog && resourceScheme == file",
           "group": "navigation"
         }
       ],
@@ -504,6 +533,14 @@
         {
           "command": "prometheux.runFiles",
           "when": "editorLangId == vadalog"
+        },
+        {
+          "command": "prometheux.runLocally",
+          "when": "editorLangId == vadalog"
+        },
+        {
+          "command": "prometheux.chooseRunTarget",
+          "when": "editorLangId == vadalog && resourceScheme == file"
         }
       ]
     },
@@ -513,6 +550,12 @@
         "mac": "cmd+shift+enter",
         "command": "prometheux.run",
         "when": "editorTextFocus && (editorLangId == vadalog || resourceScheme == prometheux)"
+      },
+      {
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter",
+        "command": "prometheux.runLocally",
+        "when": "editorTextFocus && editorLangId == vadalog && resourceScheme == file"
       }
     ],
     "languages": [
@@ -572,6 +615,33 @@
           ],
           "description": "How much of the dependency chain a concept run rebuilds."
         },
+        "prometheux.run.defaultTarget": {
+          "type": "string",
+          "enum": [
+            "platform",
+            "local"
+          ],
+          "default": "platform",
+          "scope": "resource",
+          "enumDescriptions": [
+            "▶ runs files on the active account's platform.",
+            "▶ runs files locally on vadalog-lite (no account, no compute)."
+          ],
+          "description": "Where ▶ Run sends a workspace Vadalog file that no rule in prometheux.run.targets covers. Platform concepts always run on the platform."
+        },
+        "prometheux.run.targets": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "local",
+              "platform"
+            ]
+          },
+          "markdownDescription": "Where ▶ Run sends workspace Vadalog files, by path relative to the workspace folder (`*`, `**` and `?` globs; a folder ending in `/` covers everything under it). An exact path beats any glob, then the longest pattern wins. Example: `{ \"scratch/**\": \"local\", \"reports/monthly.vada\": \"platform\" }`. Set from the status bar item next to the account."
+        },
         "prometheux.results.pageSize": {
           "type": "number",
           "default": 100,
@@ -594,6 +664,16 @@
           "type": "boolean",
           "default": true,
           "description": "Validate Vadalog files and concepts on the platform when they are saved."
+        },
+        "prometheux.localCheck.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check Vadalog while you type with vadalog-lite (syntax, arity, unbound variables), locally and without an account. Parts only the engine runs (connectors, SQL/Cypher bodies) are shown as information."
+        },
+        "prometheux.localCheck.vlitePath": {
+          "type": "string",
+          "default": "",
+          "description": "The vadalog-lite binary for the local check. Empty: the one shipped with the extension, else `vlite` on PATH."
         },
         "prometheux.pxPath": {
           "type": "string",
@@ -747,7 +827,8 @@
     "vscode:prepublish": "npm run build -- --production",
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:language": "npm run build && node test/integration/runLanguageTest.mjs",
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && esbuild src/vadalog/symbols.ts --bundle --platform=node --format=cjs --outfile=out/unit/symbols.cjs --log-level=warning && esbuild src/vadalog/localCheck.ts --bundle --platform=node --format=cjs --outfile=out/unit/localCheck.cjs --log-level=warning && esbuild src/run/localRun.ts --bundle --platform=node --format=cjs --outfile=out/unit/localRun.cjs --log-level=warning && esbuild src/run/runTarget.ts --bundle --platform=node --format=cjs --outfile=out/unit/runTarget.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

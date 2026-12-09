@@ -1,0 +1,7 @@
+{
+    "prometheux.run.targets": {
+        "broken/typo_predicate.vada": "local",
+        "broken/**": "local",
+        "**": "local"
+    }
+}

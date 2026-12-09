@@ -16,11 +16,19 @@ export interface Paging {
 
 export type ResultsMessage =
   | { type: "loading"; title: string }
-  | { type: "tables"; title: string; subtitle?: string; tables: ResultTable[]; paging?: Paging }
+  | {
+      type: "tables";
+      title: string;
+      subtitle?: string;
+      tables: ResultTable[];
+      paging?: Paging;
+      /** Rows get a "why?" button (local runs: vlite can explain them). */
+      explainable?: boolean;
+    }
   | { type: "error"; title: string; message: string };
 
 /** Messages the results webview sends back. */
-export type ResultsRequest = { type: "page"; page: number };
+export type ResultsRequest = { type: "page"; page: number } | { type: "explain"; table: string; row: number };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

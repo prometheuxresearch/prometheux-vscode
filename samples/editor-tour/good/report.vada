@@ -1,0 +1,12 @@
+% The final report: one rule that pulls from three files.
+% Cmd+click each predicate: employee → people.vada (@bind), works_in → people.vada (facts),
+% team_size → org.vada, payroll_under → payroll.vada.
+
+manager_report(Name, Department, Size, Total) <-
+    employee(M, Name, _, _),
+    works_in(M, Department),
+    team_size(M, Size),
+    payroll_under(M, Total).
+
+@output("manager_report").
+@post("manager_report", "orderby(-4)").

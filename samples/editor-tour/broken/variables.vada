@@ -1,0 +1,7 @@
+% Yellow squiggles under single variables, not the whole rule:
+%   line 5: `Boss` in the head is not bound in the body (it would become a labelled null);
+%   line 7: `Salary` is used only once (write `_` if that is intended).
+
+lead(E, Boss) <- reports_to(E, _).
+
+paid(E) <- employee(E, Name, _, Salary), Name != "".

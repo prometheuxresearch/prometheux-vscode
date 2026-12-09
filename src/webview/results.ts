@@ -16,5 +16,6 @@ window.addEventListener("message", (event: MessageEvent<ResultsMessage>) => {
   renderMessage(root, event.data, {
     maxRows,
     onPage: (page) => vscode.postMessage({ type: "page", page }),
+    onExplain: (table, row) => vscode.postMessage({ type: "explain", table, row }),
   });
 });

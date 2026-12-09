@@ -1,0 +1,12 @@
+% The reporting chain, built on `employee` from people.vada.
+% `employee` is not defined in this file, yet there is no "always empty" warning:
+% the local check knows people.vada defines it.
+
+% Direct reports...
+reports_to(E, M) <- employee(E, _, M, _), is_not_null(M).
+% ...and indirect ones (recursion). Cmd+click `reports_to` to see both rules.
+reports_to(E, B) <- reports_to(E, M), reports_to(M, B).
+
+% Who manages anyone at all, and how many people are under each manager.
+manages(M) <- reports_to(_, M).
+team_size(M, N) <- reports_to(_, M), N = mcount().

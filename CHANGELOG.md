@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- **Vadalog is checked while you type**, locally and without an account, by vadalog-lite
+  (`vlite`): syntax errors at their exact position, arity mismatches, unbound head variables,
+  variables used once and predicates that are always empty, a few milliseconds per check and
+  without reading any bound data. Connectors, SQL/Cypher rule bodies and engine functions vlite
+  doesn't have show as information; an unknown function is a warning. Settings:
+  `prometheux.localCheck.enabled`, `prometheux.localCheck.vlitePath`. Needs `vlite` on PATH for
+  now (bundling it in the extension comes next).
+- **Run Locally** (⚡, Cmd/Ctrl+Alt+Enter): a Vadalog file on vadalog-lite in milliseconds, no
+  account or compute, results in the Results panel. Pulls in the workspace files that define the
+  predicates it uses, asks for runtime `${parameters}` once, reads local CSV binds and writes
+  nothing.
+- **Why is this row here?** Rows of a local run have a **?**: it shows the row's derivation tree
+  (rules, aggregates, facts, input rows) in a view next to Results, each step linked to its file and
+  line, across the workspace files the run pulled in. Aggregates list the facts they were computed from when
+  that is exact, so a company-control chain unfolds down to its input rows.
+- **Choose where ▶ runs, per file or folder**: a status bar item shows whether ▶ runs the open
+  file locally or on the platform; click it to make this file, any folder it sits in, or the whole
+  workspace always local or always platform. Rules live in the workspace settings (`prometheux.run.targets`, default
+  `prometheux.run.defaultTarget` = platform, as before). A local run that meets engine-only syntax
+  offers to run on the platform instead.
+- **A bigger sample**: `samples/editor-tour/ownership/`, company control, money flows and a
+  sanctions risk report over five related CSVs (8,500 rows).
+- **Go to Definition for predicates** (F12, Cmd/Ctrl+click, Peek): jumps to the rules, facts and
+  `@bind` that define the predicate under the cursor, in the open file first and otherwise in the
+  workspace's other `.vada` / `.vadalog` files. A tolerant scan, so it works while the file is
+  half typed.
+
 ## 0.2.6 — 2026-12-07
 
 - **Works with the platform's project API again.** The platform serves projects under

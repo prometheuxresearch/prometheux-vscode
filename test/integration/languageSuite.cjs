@@ -1,0 +1,226 @@
+// Vadalog language features, run inside the VS Code extension host (see runLanguageTest.mjs).
+const assert = require("node:assert");
+const vscode = require("vscode");
+const Mocha = require("mocha");
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const uri = (name) => vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, ...name.split("/"));
+
+async function waitFor(check, what, timeout = 15_000) {
+  const until = Date.now() + timeout;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > until) throw new Error(`Timed out waiting for ${what}`);
+    await sleep(100);
+  }
+}
+
+function definitionTests() {
+  let main;
+
+  /** Go to Definition at the first occurrence of `needle` on `line` (0-based), as VS Code would run it. */
+  async function definitions(line, needle) {
+    const character = main.lineAt(line).text.indexOf(needle) + 1;
+    const links = await vscode.commands.executeCommand("vscode.executeDefinitionProvider", main.uri, new vscode.Position(line, character));
+    return (links ?? []).map((l) => ({
+      file: vscode.workspace.asRelativePath(l.targetUri ?? l.uri),
+      line: (l.targetSelectionRange ?? l.range).start.line,
+    }));
+  }
+
+  suiteSetup(async () => {
+    await vscode.extensions.getExtension("prometheux.prometheux").activate();
+    main = await vscode.workspace.openTextDocument(uri("main.vada"));
+    await vscode.window.showTextDocument(main);
+  });
+
+  test("a body atom goes to the rules that define it", async () => {
+    assert.deepStrictEqual(await definitions(3, "reach"), [
+      { file: "main.vada", line: 1 },
+      { file: "main.vada", line: 2 },
+    ]);
+  });
+
+  test("an input predicate goes to its @bind, also from inside @output's string", async () => {
+    assert.deepStrictEqual(await definitions(1, "edge"), [{ file: "main.vada", line: 0 }]);
+    assert.strictEqual((await definitions(4, "reach")).length, 2);
+  });
+
+  test("a predicate defined in another file opens that file", async () => {
+    assert.deepStrictEqual(await definitions(3, "high_value"), [{ file: "concepts/high_value.vada", line: 1 }]);
+  });
+
+  test("variables and namespaces have no definition", async () => {
+    assert.deepStrictEqual(await definitions(1, "X"), []);
+    assert.deepStrictEqual(await definitions(3, "math"), []);
+  });
+}
+
+function localCheckTests() {
+  const local = (u) => vscode.languages.getDiagnostics(u).filter((d) => d.source === "vadalog-lite");
+
+  suiteSetup(async () => {
+    if (process.env.VLITE_BIN) {
+      await vscode.workspace.getConfiguration("prometheux.localCheck").update("vlitePath", process.env.VLITE_BIN, true);
+    }
+    await vscode.extensions.getExtension("prometheux.prometheux").activate();
+  });
+
+  test("a valid file has no local diagnostics", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("good.vada"));
+    await vscode.window.showTextDocument(document);
+    await sleep(1500);
+    assert.deepStrictEqual(local(document.uri), []);
+  });
+
+  test("an arity error shows while the connector is information", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("bad.vada"));
+    await vscode.window.showTextDocument(document);
+    const diagnostics = await waitFor(() => (local(document.uri).length >= 2 ? local(document.uri) : undefined), "diagnostics");
+    const error = diagnostics.find((d) => d.severity === vscode.DiagnosticSeverity.Error);
+    assert.ok(error, JSON.stringify(diagnostics));
+    assert.strictEqual(error.range.start.line, 2);
+    assert.match(error.message, /used with 1 argument/);
+    const info = diagnostics.find((d) => d.severity === vscode.DiagnosticSeverity.Information);
+    assert.strictEqual(info.range.start.line, 0);
+  });
+
+  test("typing updates the diagnostics", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("good.vada"));
+    const editor = await vscode.window.showTextDocument(document);
+    await editor.edit((edit) => edit.insert(new vscode.Position(1, 0), "broken(X <- e(X, _).\n"));
+    const [error] = await waitFor(() => (local(document.uri).length ? local(document.uri) : undefined), "an error after typing");
+    assert.strictEqual(error.severity, vscode.DiagnosticSeverity.Error);
+    assert.strictEqual(error.range.start.line, 1);
+    await vscode.commands.executeCommand("undo");
+    await waitFor(() => local(document.uri).length === 0, "the error to clear after undo");
+  });
+
+  test("an unknown function is a warning, an engine function information", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vadalog",
+      content: "a(1).\nd(D) <- a(X), D = as_date(X).\nf(D) <- a(X), D = frobnicate(X).\n",
+    });
+    const diagnostics = await waitFor(() => (local(document.uri).length >= 2 ? local(document.uri) : undefined), "diagnostics");
+    const [engine, unknown] = [1, 2].map((line) => diagnostics.find((d) => d.range.start.line === line));
+    assert.strictEqual(engine.severity, vscode.DiagnosticSeverity.Information);
+    assert.match(engine.message, /as_date runs on the Prometheux engine only/);
+    assert.strictEqual(unknown.severity, vscode.DiagnosticSeverity.Warning);
+    assert.strictEqual(unknown.message, "Unknown function frobnicate");
+  });
+
+  test("a predicate defined in another file is not reported as always empty", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("uses_other.vada"));
+    await vscode.window.showTextDocument(document);
+    const diagnostics = await waitFor(() => (local(document.uri).length ? local(document.uri) : undefined), "diagnostics");
+    assert.deepStrictEqual(
+      diagnostics.map((d) => d.message),
+      ["missing has no facts and no rules, so it is always empty"],
+    );
+  });
+}
+
+function localRunTests() {
+  let api;
+  suiteSetup(async () => {
+    api = await vscode.extensions.getExtension("prometheux.prometheux").activate();
+  });
+
+  test("Run Locally pulls in the defining files, asks for a parameter, shows the rows", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
+    await vscode.window.showTextDocument(document);
+    // Answer the ${floor} prompt.
+    const original = vscode.window.showInputBox;
+    vscode.window.showInputBox = async (options) => (options.prompt.includes("${floor}") ? "6000" : undefined);
+    try {
+      await vscode.commands.executeCommand("prometheux.runLocally");
+    } finally {
+      vscode.window.showInputBox = original;
+    }
+    const shown = await waitFor(() => (api.results.current?.type === "tables" ? api.results.current : undefined), "results");
+    assert.deepStrictEqual(shown.tables.map((t) => [t.name, t.rows]), [["rich", [[3, 9000]]]]);
+    assert.match(shown.subtitle, /vadalog-lite \(local\)/);
+    assert.match(shown.subtitle, /concepts\/high_value\.vada/);
+    assert.match(shown.subtitle, /data\.vada/);
+  });
+
+  test("▶ Run follows a file's run target; the status bar picker writes the rule", async () => {
+    const config = () => vscode.workspace.getConfiguration("prometheux");
+    const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
+    await vscode.window.showTextDocument(document);
+    // Pick "Always run every file in the workspace locally".
+    const originalPick = vscode.window.showQuickPick;
+    vscode.window.showQuickPick = async (items) => items.find((i) => /every file in the workspace locally/.test(i.label));
+    try {
+      await vscode.commands.executeCommand("prometheux.chooseRunTarget");
+    } finally {
+      vscode.window.showQuickPick = originalPick;
+    }
+    assert.deepStrictEqual(config().get("run.targets"), { "**": "local" });
+
+    await vscode.commands.executeCommand("prometheux.showResults"); // anything but tables, to see the new run
+    const originalInput = vscode.window.showInputBox;
+    vscode.window.showInputBox = async () => "100";
+    try {
+      await vscode.commands.executeCommand("prometheux.run");
+    } finally {
+      vscode.window.showInputBox = originalInput;
+    }
+    const shown = await waitFor(
+      () => (api.results.current?.type === "tables" && /local/.test(api.results.current.subtitle) && api.results.current.tables[0]?.rows.length === 2 ? api.results.current : undefined),
+      "a local run from ▶",
+    );
+    assert.deepStrictEqual(shown.tables[0].rows, [[2, 5000], [3, 9000]]);
+    await config().update("run.targets", undefined, vscode.ConfigurationTarget.Workspace);
+  });
+
+  test("why is this row here: the tree links each step to its file", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
+    await vscode.window.showTextDocument(document);
+    const originalInput = vscode.window.showInputBox;
+    vscode.window.showInputBox = async () => "6000";
+    try {
+      await vscode.commands.executeCommand("prometheux.runLocally");
+    } finally {
+      vscode.window.showInputBox = originalInput;
+    }
+    const shown = await waitFor(
+      () => (api.results.current?.type === "tables" && api.results.current.explainable && api.results.current.tables[0]?.rows.length === 1 ? api.results.current : undefined),
+      "explainable results",
+    );
+    assert.deepStrictEqual(shown.tables[0].rows, [[3, 9000]]);
+    // What the row's "?" button sends.
+    await api.localRunner.explain("rich", 0);
+    const tree = await waitFor(() => api.derivations.current, "a derivation tree");
+    assert.strictEqual(tree.fact, "rich(3, 9000)");
+    const items = (nodes) => nodes.map((n) => api.derivations.getTreeItem(n));
+    const [root] = api.derivations.getChildren();
+    assert.match(items([root])[0].description, /^rule · local_run\.vada:1$/);
+    const children = items(api.derivations.getChildren(root));
+    const highValue = children.find((i) => i.label === "high_value(3)");
+    assert.match(highValue.description, /concepts\/high_value\.vada:2/);
+    const opened = highValue.command.arguments[0];
+    assert.match(opened.path, /concepts\/high_value\.vada$/);
+    assert.ok(children.some((i) => /^account\(3, 9000\)$/.test(i.label) && /data\.vada:1/.test(i.description)));
+  });
+
+  test("a program error shows in the Results panel with its line", async () => {
+    const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: "a(1).\nb(X) <- a(X), Y = X / 0, Y > 1.\n@output(\"b\").\n" });
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("prometheux.runLocally");
+    const shown = await waitFor(() => (api.results.current?.type === "error" ? api.results.current : undefined), "an error");
+    assert.match(shown.message, /line 2.*division by zero/);
+  });
+}
+
+exports.run = () => {
+  const mocha = new Mocha({ ui: "tdd", timeout: 60_000, color: true });
+  mocha.suite.emit("pre-require", global, "suite", mocha);
+  suite("Go to Definition", definitionTests);
+  suite("Local Vadalog check", localCheckTests);
+  suite("Run Locally", localRunTests);
+  return new Promise((resolve, reject) => {
+    mocha.run((failures) => (failures ? reject(new Error(`${failures} test(s) failed`)) : resolve()));
+  });
+};

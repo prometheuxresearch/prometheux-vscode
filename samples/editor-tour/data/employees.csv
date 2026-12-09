@@ -1,0 +1,8 @@
+id,name,manager_id,salary
+1,Ada,,180000
+2,Grace,1,150000
+3,Alan,1,140000
+4,Edsger,2,120000
+5,Barbara,2,115000
+6,Donald,3,110000
+7,Frances,4,95000

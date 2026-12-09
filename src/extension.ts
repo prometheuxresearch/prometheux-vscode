@@ -22,6 +22,12 @@ import { FilesRunner } from "./run/filesRunner";
 import { PlatformValidator } from "./validation";
 import { type AssistantBackend, runViaEngineRest } from "./vadalog/assistant";
 import { registerVadalogCompletion } from "./vadalog/completion";
+import { LocalVadalogCheck } from "./vadalog/localDiagnostics";
+import { VadalogDefinitionProvider } from "./vadalog/definitions";
+import { WorkspaceIndex } from "./vadalog/workspaceIndex";
+import { LocalRunner } from "./run/localRunner";
+import { DerivationView } from "./run/derivationView";
+import { RunTargetStatus, runTargetOf } from "./run/runTargetStatus";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
 import { registerOsdkBindCompletion } from "./vadalog/osdkCompletion";
@@ -55,6 +61,9 @@ function command(id: string, handler: (...args: never[]) => unknown): vscode.Dis
 /** Returned by `activate`; only the integration tests use it. */
 export interface ExtensionApi {
   results: ResultsView;
+  /** Local runs and their "why is this row here?" trees (used by the integration tests). */
+  localRunner: LocalRunner;
+  derivations: DerivationView;
   accounts: AccountManager;
   accountEditor: AccountEditor;
   /** The extension's storage, so tests can seed what an older version left behind. */
@@ -78,6 +87,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   runner.prepareProgram = (uri, text) => prepareProgram(uri, text, local, output);
   const sync = new LocalSync(connections, store, local, output);
   const validator = new PlatformValidator(connections, store);
+  const vadalogIndex = new WorkspaceIndex();
+  const localRunner = new LocalRunner(context.extensionPath, vadalogIndex, results, output, context.workspaceState);
+  const runTargets = new RunTargetStatus();
+  context.subscriptions.push(runTargets);
+  // A local run that meets what only the engine runs (SQL, connectors) offers the platform instead.
+  localRunner.runOnPlatform = async (document) => runner.evaluateDocument(document);
+  const derivations = new DerivationView();
+  localRunner.derivations = derivations;
+  context.subscriptions.push(derivations);
   const accountsView = new AccountsView(accounts);
   const onFoundry = () => accounts.active?.account.platform === "foundry";
   // Downloaded ontologies are a Prometheux thing: the Local view lists them on Prometheux accounts.
@@ -301,7 +319,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       if (open?.isDirty && !(await open.save())) return;
       await runner.runConcept(concept);
     }),
-    command("prometheux.run", () => runner.runActiveEditor()),
+    // ▶ follows the file's run target (status bar): locally on vadalog-lite or on the platform.
+    command("prometheux.run", () => {
+      const document = vscode.window.activeTextEditor?.document;
+      if (document?.languageId === "vadalog" && runTargetOf(document.uri).target === "local") return localRunner.run(document.uri);
+      return runner.runActiveEditor();
+    }),
+    command("prometheux.chooseRunTarget", (uri?: vscode.Uri) => runTargets.choose(uri instanceof vscode.Uri ? uri : undefined)),
+    // From the editor (title button, Cmd/Ctrl+Alt+Enter) or the Local view.
+    command("prometheux.runLocally", (target?: Runnable) => localRunner.run(target ? runnableUri(target) : undefined)),
     command("prometheux.showResults", async (item?: ConceptItem) => {
       if (!item) return;
       const title = `${item.concept.predicate_name} · ${await store.ontologyName(item.ontologyId)}`;
@@ -393,12 +419,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
   registerVadalogCompletion(context);
   registerOsdkBindCompletion(context);
+  context.subscriptions.push(
+    vadalogIndex,
+    new LocalVadalogCheck(context.extensionPath, output, vadalogIndex),
+    new VadalogDefinitionProvider(vadalogIndex),
+  );
 
   await accounts.reload();
   await connections.reload();
   updateStatus();
   return {
     results,
+    localRunner,
+    derivations,
     computes,
     local,
     sync,

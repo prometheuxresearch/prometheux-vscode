@@ -1,0 +1,5 @@
+% Red squiggle at the END of line 4, right after `M`: its `)` is missing.
+% (Not at the start of line 5, where the parser noticed.)
+
+reports_to_direct(E, M) <- employee(E, _, M, _), is_not_null(M
+everyone(E) <- employee(E, _, _, _).

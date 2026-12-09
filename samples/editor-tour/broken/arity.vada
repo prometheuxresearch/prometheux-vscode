@@ -1,0 +1,4 @@
+% Red on line 4: `team` has 2 arguments on line 3 and 3 on line 4.
+
+team(M, N) <- reports_to(_, M), N = mcount().
+team(M, N, Total) <- reports_to(E, M), employee(E, _, _, S), N = mcount(), Total = msum(S, <E>).

@@ -1,0 +1,4 @@
+% Yellow on line 4: `to_uper` is not a function ("Unknown function"; to_upper exists).
+% Compare good/engine_only.vada: `as_date` is a real engine function, so it is only blue there.
+
+shout(N, U) <- employee(_, N, _, _), U = to_uper(N).
