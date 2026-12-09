@@ -51,7 +51,11 @@ export function renderTable(
 ): HTMLElement {
   const wrapper = el("div");
   const shown = table.rows.slice(0, maxRows);
-  const count = table.rows.length > maxRows ? `${maxRows} of ${table.rows.length} rows` : `${table.rows.length} rows`;
+  // Removed rows (live results) are shown struck through but are not rows any more.
+  const removed = table.marks?.filter((m) => m === "removed").length ?? 0;
+  const total = table.rows.length - removed;
+  const count =
+    (table.rows.length > maxRows ? `${maxRows} of ${total} rows` : `${total} rows`) + (removed ? ` · ${removed} removed` : "");
   const name = el("div", "px-table-name", `${table.name} `);
   name.append(el("span", "px-note", `(${count})`));
   if (table.note) name.append(el("span", "px-note", ` · ${table.note}`));
