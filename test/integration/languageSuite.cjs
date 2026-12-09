@@ -214,9 +214,9 @@ function localRunTests() {
     const [root] = api.derivations.getChildren();
     assert.strictEqual(api.derivations.getTreeItem(root).label, "huge has no rows");
     const [rule] = api.derivations.getChildren(root);
-    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1 · never fires$/);
+    assert.match(api.derivations.getTreeItem(rule).description, /empty_case\.vada:1 · never fires \(rows run out at B > 100000\)$/);
     const steps = api.derivations.getChildren(rule).map((n) => api.derivations.getTreeItem(n));
-    assert.match(steps[1].description, /0 rows so far · nothing matches from here|← nothing matches from here/);
+    assert.strictEqual(steps[1].description, "0 rows so far · −3 here · ← nothing matches from here");
 
     // The same from Results: run it, the table is empty, its link asks why.
     await vscode.commands.executeCommand("prometheux.runLocally");
@@ -240,7 +240,7 @@ function localRunTests() {
     const [top] = api.derivations.getChildren();
     assert.deepStrictEqual([api.derivations.getTreeItem(top).label, api.derivations.getTreeItem(top).description], ["rich has 1 row", "how each rule's rows flow"]);
     const [richRule] = api.derivations.getChildren(top);
-    assert.match(api.derivations.getTreeItem(richRule).description, /→ 1 row$/);
+    assert.match(api.derivations.getTreeItem(richRule).description, /local_run\.vada:1 · → 1 row \(2 → 1, most lost at B > \$\{floor\}\)$/);
   });
 
   test("a program error shows in the Results panel with its line", async () => {

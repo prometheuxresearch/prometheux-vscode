@@ -198,8 +198,13 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
         const counted = step.count !== undefined;
         const zero = step.count === 0;
         const firstZero = zero && rule.steps.findIndex((x) => x.count === 0) === s;
+        // Rows lost (or gained, when a join fans out) at this step.
+        const before = s > 0 ? rule.steps[s - 1].count : undefined;
+        const change = counted && before !== undefined ? (step.count as number) - before : 0;
         const parts: string[] = [];
         if (counted) parts.push(`${plural(step.count as number, "row")}${s ? " so far" : ""}`);
+        if (change < 0) parts.push(`−${(-change).toLocaleString()} here`);
+        if (change > 0) parts.push(`+${change.toLocaleString()} here`);
         if (s > 0 && step.alone !== undefined) parts.push(`${step.alone.toLocaleString()} on its own`);
         if (firstZero) parts.push("← nothing matches from here");
         return {
@@ -209,7 +214,9 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
             ? new vscode.ThemeIcon("circle-outline")
             : zero
               ? new vscode.ThemeIcon("error", new vscode.ThemeColor(firstZero ? "errorForeground" : "disabledForeground"))
-              : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed")),
+              : change < 0
+                ? new vscode.ThemeIcon("arrow-small-down", new vscode.ThemeColor("list.warningForeground"))
+                : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed")),
           place,
           depth: depth + 2,
           children: step.empty ? [this.whyEmptyNode(step.empty, depth + 3)] : [],
@@ -220,7 +227,21 @@ export class DerivationView implements vscode.TreeDataProvider<Node>, vscode.Dis
       tooltip.appendCodeblock(rule.text, "vadalog");
       // What the rule contributes: the rows that match its whole body.
       const last = rule.steps.at(-1)?.count;
-      const fires = last === undefined ? "" : last === 0 ? " · never fires" : ` · → ${plural(last, "row")}`;
+      const first = rule.steps[0]?.count;
+      // The step that loses the most rows, for the rule's one-line summary.
+      let worst: { text: string; lost: number } | undefined;
+      rule.steps.forEach((step, i) => {
+        const prev = i > 0 ? rule.steps[i - 1].count : undefined;
+        const lost = prev !== undefined && step.count !== undefined ? prev - step.count : 0;
+        if (lost > 0 && (!worst || lost > worst.lost)) worst = { text: step.text, lost };
+      });
+      const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
+      let fires = "";
+      if (last === 0) fires = ` · never fires${worst ? ` (rows run out at ${short(worst.text)})` : ""}`;
+      else if (last !== undefined) {
+        fires = ` · → ${plural(last, "row")}`;
+        if (worst && first !== undefined) fires += ` (${first.toLocaleString()} → ${last.toLocaleString()}, most lost at ${short(worst.text)})`;
+      }
       children.push({
         label: rule.text.length > 90 ? `${rule.text.slice(0, 89)}…` : rule.text,
         description: `rule${place ? ` · ${place.label}:${place.line}` : ""}${fires}`,
