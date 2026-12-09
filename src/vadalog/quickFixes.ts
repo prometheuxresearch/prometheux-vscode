@@ -9,7 +9,8 @@ import type { WorkspaceIndex } from "./workspaceIndex";
 const SOURCE = "vadalog-lite";
 
 export class VadalogQuickFixes implements vscode.CodeActionProvider, vscode.Disposable {
-  static readonly kinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite];
+  static readonly evaluate = vscode.CodeActionKind.Refactor.append("evaluate");
+  static readonly kinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite, VadalogQuickFixes.evaluate];
   private readonly registration: vscode.Disposable;
 
   constructor(private readonly index: WorkspaceIndex) {
@@ -22,6 +23,13 @@ export class VadalogQuickFixes implements vscode.CodeActionProvider, vscode.Disp
       actions.push(...(await this.fixesFor(document, diagnostic)));
     }
     actions.push(...this.addOutput(document, range));
+    // Evaluate the selection (or the body item under the cursor) inside a rule.
+    const offset = document.offsetAt(range.start);
+    if (document.uri.scheme === "file" && predicateDefinitions(document.getText()).some((d) => d.kind === "rule" && d.clauseStart <= offset && offset <= d.clauseEnd)) {
+      const evaluate = new vscode.CodeAction(range.isEmpty ? "Evaluate this body item" : "Evaluate selection", VadalogQuickFixes.evaluate);
+      evaluate.command = { command: "prometheux.evaluateSelection", title: "Evaluate selection" };
+      actions.push(evaluate);
+    }
     return actions;
   }
 

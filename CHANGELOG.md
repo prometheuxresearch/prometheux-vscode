@@ -47,6 +47,8 @@
   offers to run on the platform instead.
 - **A bigger sample**: `samples/editor-tour/ownership/`, company control, money flows and a
   sanctions risk report over five related CSVs (8,500 rows).
+- **Evaluate selection**: the rows any part of a rule body matches, from the context menu or the
+  lightbulb, explainable row by row.
 - **Quick fixes**: `_` for a single-use variable, the closest predicate / function / annotation for a
   misspelled one, and `Add @output` on any rule.
 - **Go to Definition for predicates** (F12, Cmd/Ctrl+click, Peek): jumps to the rules, facts and

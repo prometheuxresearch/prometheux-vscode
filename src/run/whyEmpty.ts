@@ -94,7 +94,7 @@ export function splitRule(rule: string): { head: string; body: string[] } | unde
 }
 
 /** The variables of a text, in order, outside strings; `_` and `_x` are not kept. */
-function variables(text: string): string[] {
+export function variables(text: string): string[] {
   const code = text.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
   const seen = new Set<string>();
   for (const m of code.matchAll(/(?<![A-Za-z0-9_$#:])([A-Z][A-Za-z0-9_]*)(?![A-Za-z0-9_]*\s*\()/g)) seen.add(m[1]);

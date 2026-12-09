@@ -125,6 +125,10 @@ not on your PATH. Everything else works without it.
 - **Code completion**: annotations, aggregations, built-in and namespaced functions, graph
   primitives (`#TC`, `#CC`, `#PR`, …) and the predicates defined in the open file, following the
   Prometheux Vadalog grammar reference.
+- **Evaluate selection**: select part of a rule body (`price(X, Y, P1), flight(Y, Z, P2)`), or put
+  the cursor on one item, and right-click → **Evaluate Selection** (or Cmd/Ctrl+.): the rows it
+  matches on its own, one column per variable, in Results, with **?** to see why a combination
+  matches.
 - **Quick fixes** (Cmd/Ctrl+. or the lightbulb): replace a single-use variable with `_`; change a
   predicate defined nowhere to the closest one that exists (everywhere in the file's code, not in
   comments); change an unknown function or annotation to the closest real one; add `@output` for

@@ -19,6 +19,7 @@ import {
 } from "./localRun";
 import type { ResultTable } from "../results/model";
 import { whyEmpty } from "./whyEmpty";
+import { selectionProbe } from "./evaluateSelection";
 
 /** What "why is this row here?" needs from the last local run. */
 interface LastRun {
@@ -104,6 +105,41 @@ export class LocalRunner {
     const assembly = await assemble(bin, entry, definers, signal);
     const params = await this.askParams(missingParams(assembly.program));
     return params && { assembly, params };
+  }
+
+  /** Evaluate the selected part of a rule body (or the body item under the cursor) on its own. */
+  async evaluateSelection(editor = vscode.window.activeTextEditor): Promise<void> {
+    const document = editor?.document;
+    if (!editor || !document || document.languageId !== "vadalog") {
+      vscode.window.showInformationMessage("Select part of a rule body in a Vadalog file to evaluate it.");
+      return;
+    }
+    let probe;
+    try {
+      probe = selectionProbe(document.getText(), document.offsetAt(editor.selection.start), document.offsetAt(editor.selection.end));
+    } catch (error) {
+      vscode.window.showInformationMessage(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    const bin = vliteBinary(this.extensionPath);
+    const where = `${vscode.workspace.asRelativePath(document.uri)}:${editor.selection.start.line + 1}`;
+    const title = `selection · ${where}`;
+    try {
+      const prepared = await this.prepare(document, bin);
+      if (!prepared) return;
+      const program = `${prepared.assembly.program}\n\n% ---- evaluate selection ----\n${probe.rule}\n@output("${probe.name}").\n`;
+      const maxRows = vscode.workspace.getConfiguration("prometheux").get<number>("results.maxRows", 1000);
+      const started = Date.now();
+      const run = await runLocal(bin, program, maxRows, undefined, prepared.params);
+      const table = tablesFromEvaluation(run.evaluation).find((t) => t.name === probe.name) ?? { name: probe.name, columns: probe.columns, rows: [] };
+      const count = run.counts[probe.name] ?? 0;
+      const capped = run.truncated.includes(probe.name) ? ` · first ${maxRows.toLocaleString()}` : "";
+      const subtitle = `${plural(count, "row")} match ${probe.items.join(", ")} · ${LABEL} · ${Date.now() - started} ms${capped}`;
+      await this.present(title, subtitle, [table], { bin, program, sources: prepared.assembly.sources, params: prepared.params });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.results.show({ type: "error", title, message: `${LABEL}: ${message}` });
+    }
   }
 
   /** "Why is this empty?" for an empty table of the last local run. */

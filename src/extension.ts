@@ -335,6 +335,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     }),
     command("prometheux.live.show", (uri: vscode.Uri, name: string) => live.show(uri, name)),
     command("prometheux.live.resume", (uri: vscode.Uri) => live.resume(uri)),
+    command("prometheux.evaluateSelection", () => localRunner.evaluateSelection()),
     command("prometheux.expect.pin", (uri: vscode.Uri, name: string) => live.pin(uri, name)),
     command("prometheux.openScratch", (uri?: unknown) => live.openScratch(uri instanceof vscode.Uri ? uri : undefined)),
     command("prometheux.explainFact", (fact?: unknown) => (typeof fact === "string" ? localRunner.explainFact(fact) : undefined)),

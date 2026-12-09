@@ -436,6 +436,39 @@ function quickFixTests() {
   });
 }
 
+function evaluateTests() {
+  let api;
+  suiteSetup(async () => {
+    api = await vscode.extensions.getExtension("prometheux.prometheux").activate();
+  });
+
+  test("evaluate a selection: the rows of part of a body, explainable", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("evaluate.vada"));
+    const editor = await vscode.window.showTextDocument(document);
+    const text = document.getText();
+    const pick = (s) => new vscode.Selection(document.positionAt(text.indexOf(s)), document.positionAt(text.indexOf(s) + s.length));
+    editor.selection = pick("reach(X, Y), e(Y, Z)");
+    // Offered on the lightbulb (Cmd+.).
+    const actions = await vscode.commands.executeCommand("vscode.executeCodeActionProvider", document.uri, editor.selection);
+    assert.ok(actions.some((a) => a.title === "Evaluate selection"));
+    await vscode.commands.executeCommand("prometheux.evaluateSelection");
+    const shown = await waitFor(() => (api.results.current?.title?.startsWith("selection") ? api.results.current : undefined), "the selection's rows");
+    assert.deepStrictEqual([shown.tables[0].columns, shown.tables[0].rows], [["X", "Y", "Z"], [[1, 2, 3]]]);
+    assert.match(shown.subtitle, /^1 row match reach\(X, Y\), e\(Y, Z\)/);
+    // Why does this combination match?
+    await api.localRunner.explain("selection", 0);
+    const tree = await waitFor(() => (api.derivations.current?.fact === "selection(1, 2, 3)" ? api.derivations.current : undefined), "its derivation");
+    assert.deepStrictEqual(tree.children.map((c) => c.fact), ["reach(1, 2)", "e(2, 3)"]);
+
+    // No selection: the body item under the cursor.
+    const cursor = document.positionAt(text.lastIndexOf("e(Y, Z)") + 2);
+    editor.selection = new vscode.Selection(cursor, cursor);
+    await vscode.commands.executeCommand("prometheux.evaluateSelection");
+    const item = await waitFor(() => (api.results.current?.subtitle?.includes("match e(Y, Z)") ? api.results.current : undefined), "the item's rows");
+    assert.deepStrictEqual(item.tables[0].rows, [[1, 2], [2, 3]]);
+  });
+}
+
 exports.run = () => {
   const mocha = new Mocha({ ui: "tdd", timeout: 60_000, color: true });
   mocha.suite.emit("pre-require", global, "suite", mocha);
@@ -444,6 +477,7 @@ exports.run = () => {
   suite("Run Locally", localRunTests);
   suite("Live results", liveTests);
   suite("Quick fixes", quickFixTests);
+  suite("Evaluate selection", evaluateTests);
   return new Promise((resolve, reject) => {
     mocha.run((failures) => (failures ? reject(new Error(`${failures} test(s) failed`)) : resolve()));
   });
