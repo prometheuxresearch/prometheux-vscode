@@ -1,34 +1,174 @@
 {
+  "_comment": "Regenerate from the repo root with agent-tools' fakegen: python3 -m fakegen generate samples/editor-tour/data/ownership/spec.json (same seed, same files).",
   "seed": 2026,
-  "output_dir": "/Users/mozartdiniz/Dev/prometheux-vscode/samples/editor-tour/data/ownership",
+  "output_dir": "samples/editor-tour/data/ownership",
   "tables": [
-    {"name": "persons", "rows": 300, "columns": [
-      {"name": "id", "type": "id", "prefix": "P-", "pad": 4},
-      {"name": "name", "type": "full_name"},
-      {"name": "country", "type": "choice", "values": ["UK", "IT", "US", "DE", "CY", "PA", "VG"], "weights": [30, 20, 20, 15, 6, 5, 4]},
-      {"name": "sanctioned", "type": "bool", "true_rate": 0.04, "as_int": true}
-    ]},
-    {"name": "companies", "rows": 500, "columns": [
-      {"name": "id", "type": "id", "prefix": "C-", "pad": 4},
-      {"name": "name", "type": "company"},
-      {"name": "country", "type": "choice", "values": ["UK", "IT", "US", "DE", "CY", "PA", "VG"], "weights": [30, 20, 20, 15, 6, 5, 4]}
-    ]},
-    {"name": "person_shares", "rows": 450, "columns": [
-      {"name": "person_id", "type": "fk", "table": "persons", "skew": 1.5},
-      {"name": "company_id", "type": "fk", "table": "companies", "skew": 1.2},
-      {"name": "share", "type": "float", "min": 0.1, "max": 1.0, "decimals": 2}
-    ]},
-    {"name": "company_shares", "rows": 900, "columns": [
-      {"name": "owner_id", "type": "fk", "table": "companies", "skew": 2},
-      {"name": "owned_id", "type": "fk", "table": "companies"},
-      {"name": "share", "type": "float", "min": 0.1, "max": 0.9, "decimals": 2}
-    ]},
-    {"name": "transfers", "rows": 6000, "columns": [
-      {"name": "id", "type": "id", "prefix": "T-", "pad": 5},
-      {"name": "from_id", "type": "fk", "table": "companies", "skew": 1.5},
-      {"name": "to_id", "type": "fk", "table": "companies", "skew": 1.5},
-      {"name": "amount", "type": "money", "min": 1000, "max": 3000000},
-      {"name": "date", "type": "date", "start": "2025-01-01", "end": "2026-12-01"}
-    ]}
+    {
+      "name": "persons",
+      "rows": 300,
+      "columns": [
+        {
+          "name": "id",
+          "type": "id",
+          "prefix": "P-",
+          "pad": 4
+        },
+        {
+          "name": "name",
+          "type": "full_name"
+        },
+        {
+          "name": "country",
+          "type": "choice",
+          "values": [
+            "UK",
+            "IT",
+            "US",
+            "DE",
+            "CY",
+            "PA",
+            "VG"
+          ],
+          "weights": [
+            30,
+            20,
+            20,
+            15,
+            6,
+            5,
+            4
+          ]
+        },
+        {
+          "name": "sanctioned",
+          "type": "bool",
+          "true_rate": 0.04,
+          "as_int": true
+        }
+      ]
+    },
+    {
+      "name": "companies",
+      "rows": 500,
+      "columns": [
+        {
+          "name": "id",
+          "type": "id",
+          "prefix": "C-",
+          "pad": 4
+        },
+        {
+          "name": "name",
+          "type": "company"
+        },
+        {
+          "name": "country",
+          "type": "choice",
+          "values": [
+            "UK",
+            "IT",
+            "US",
+            "DE",
+            "CY",
+            "PA",
+            "VG"
+          ],
+          "weights": [
+            30,
+            20,
+            20,
+            15,
+            6,
+            5,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "name": "person_shares",
+      "rows": 450,
+      "columns": [
+        {
+          "name": "person_id",
+          "type": "fk",
+          "table": "persons",
+          "skew": 1.5
+        },
+        {
+          "name": "company_id",
+          "type": "fk",
+          "table": "companies",
+          "skew": 1.2
+        },
+        {
+          "name": "share",
+          "type": "float",
+          "min": 0.1,
+          "max": 1.0,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "name": "company_shares",
+      "rows": 900,
+      "columns": [
+        {
+          "name": "owner_id",
+          "type": "fk",
+          "table": "companies",
+          "skew": 2
+        },
+        {
+          "name": "owned_id",
+          "type": "fk",
+          "table": "companies"
+        },
+        {
+          "name": "share",
+          "type": "float",
+          "min": 0.1,
+          "max": 0.9,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "name": "transfers",
+      "rows": 6000,
+      "columns": [
+        {
+          "name": "id",
+          "type": "id",
+          "prefix": "T-",
+          "pad": 5
+        },
+        {
+          "name": "from_id",
+          "type": "fk",
+          "table": "companies",
+          "skew": 1.5
+        },
+        {
+          "name": "to_id",
+          "type": "fk",
+          "table": "companies",
+          "skew": 1.5
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "min": 1000,
+          "max": 3000000
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "start": "2025-01-01",
+          "end": "2026-12-01"
+        }
+      ]
+    }
   ]
 }
