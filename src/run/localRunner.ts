@@ -6,7 +6,27 @@ import type { ResultsView } from "../resultsView";
 import { VliteUnavailable } from "../vadalog/localCheck";
 import { vliteBinary } from "../vadalog/localDiagnostics";
 import type { WorkspaceIndex } from "../vadalog/workspaceIndex";
-import { assemble, LocalRunError, missingParams, runLocal, type SourceFile } from "./localRun";
+import type { DerivationView } from "./derivationView";
+import {
+  assemble,
+  explainLocal,
+  factLiteral,
+  LocalRunError,
+  missingParams,
+  runLocal,
+  type SourceFile,
+  type SourceSpan,
+} from "./localRun";
+import type { ResultTable } from "../results/model";
+
+/** What "why is this row here?" needs from the last local run. */
+interface LastRun {
+  bin: string;
+  program: string;
+  sources: SourceSpan[];
+  params: Record<string, string>;
+  tables: ResultTable[];
+}
 
 const LABEL = "vadalog-lite (local)";
 
@@ -21,6 +41,9 @@ export class LocalRunner {
   private running: AbortController | undefined;
   /** Runs the document on the active account's platform; offered when a local run can't. */
   runOnPlatform?: (document: vscode.TextDocument) => Promise<void>;
+  /** Shows "why is this row here?" trees; rows are explainable when set. */
+  derivations?: DerivationView;
+  private last: LastRun | undefined;
 
   constructor(
     private readonly extensionPath: string,
@@ -47,6 +70,27 @@ export class LocalRunner {
     }
     await this.state.update("prometheux.localRun.params", { ...saved, ...values });
     return values;
+  }
+
+  /** "Why is this row here?" for a row of the last local run. */
+  async explain(tableName: string, rowIndex: number): Promise<void> {
+    const last = this.last;
+    const table = last?.tables.find((t) => t.name === tableName);
+    const row = table?.rows[rowIndex];
+    if (!last || !table || !row || !this.derivations) return;
+    const fact = factLiteral(table.name, row, table.types);
+    if (!fact) {
+      vscode.window.showInformationMessage("This row has a value that can't be written as a fact (a labelled null), so it can't be explained yet.");
+      return;
+    }
+    try {
+      const tree = await explainLocal(last.bin, last.program, fact, last.params);
+      await this.derivations.show(tree, last.sources);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.output.appendLine(`✖ explain ${fact}: ${message}`);
+      vscode.window.showErrorMessage(`Why is ${fact} here? ${message}`);
+    }
   }
 
   async run(uri?: vscode.Uri): Promise<void> {
@@ -88,6 +132,8 @@ export class LocalRunner {
       if (assembly.included.length) parts.push(`with ${assembly.included.join(", ")}`);
       if (run.truncated.length) parts.push(`first ${maxRows.toLocaleString()} rows of ${run.truncated.join(", ")}`);
       if (assembly.undefined.length) parts.push(`defined nowhere (empty): ${assembly.undefined.join(", ")}`);
+      this.last = { bin, program: assembly.program, sources: assembly.sources, params, tables };
+      const onExplain = this.derivations ? (table: string, row: number) => void this.explain(table, row) : undefined;
       if (!tables.length) {
         // Nothing derived: say why instead of an empty panel.
         const why = /@output\s*\(/.test(assembly.program)
@@ -95,7 +141,7 @@ export class LocalRunner {
           : "This file has no @output and its rules derive nothing (facts and inputs alone are not shown). Run a file that uses them.";
         await this.results.show({ type: "tables", title, subtitle: `${parts.join(" · ")} · ${why}`, tables: [] });
       } else {
-        await this.results.show({ type: "tables", title, subtitle: parts.join(" · "), tables });
+        await this.results.show({ type: "tables", title, subtitle: parts.join(" · "), tables, explainable: !!onExplain }, undefined, onExplain);
       }
 
       this.output.appendLine(`⚡ Ran ${title} locally in ${wall} ms (${plural(rows, "row")})`);

@@ -13,6 +13,7 @@ export class ResultsView implements vscode.WebviewViewProvider {
     return this.last;
   }
   private pageHandler: ((page: number) => void) | undefined;
+  private explainHandler: ((table: string, row: number) => void) | undefined;
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 
@@ -36,6 +37,7 @@ export class ResultsView implements vscode.WebviewViewProvider {
 </html>`;
     view.webview.onDidReceiveMessage((message: ResultsRequest) => {
       if (message.type === "page") this.pageHandler?.(message.page);
+      if (message.type === "explain") this.explainHandler?.(message.table, message.row);
     });
     view.onDidChangeVisibility(() => {
       if (view.visible && this.last) void view.webview.postMessage(this.last);
@@ -45,10 +47,16 @@ export class ResultsView implements vscode.WebviewViewProvider {
 
   /**
    * Shows a message. `onPage` is called when the user asks for another page
-   * of the results currently shown.
+   * of the results currently shown; `onExplain` when they click a row's "why?"
+   * (shown when the message is `explainable`).
    */
-  async show(message: ResultsMessage, onPage?: (page: number) => void): Promise<void> {
+  async show(
+    message: ResultsMessage,
+    onPage?: (page: number) => void,
+    onExplain?: (table: string, row: number) => void,
+  ): Promise<void> {
     this.last = message;
+    this.explainHandler = onExplain;
     if (onPage !== undefined || message.type !== "tables") this.pageHandler = onPage;
     if (!this.view && vscode.workspace.getConfiguration("prometheux").get<boolean>("results.reveal", true)) {
       await vscode.commands.executeCommand(`${ResultsView.viewType}.focus`, { preserveFocus: true });

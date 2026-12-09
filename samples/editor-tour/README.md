@@ -32,6 +32,11 @@ the others, so Cmd+click (or F12) moves between them.
 Results panel shows four managers, Ada first with a team of 6 and 730,000 of payroll. ⚡ on
 `org.vada` (no `@output`) shows every predicate its rules derive: `reports_to`, `manages`, `team_size`.
 
+**Why is this row here?** In the results of `report.vada`, hover Ada's row and click **?**. The
+**Why is this row here?** view shows the rule in `report.vada`, then `team_size` (an aggregate in
+`org.vada`), `payroll_under` (in `payroll.vada`), Ada's `works_in` fact and her row of
+`employees.csv`. Click any step to jump to it.
+
 **Local or platform:** with an account connected, ▶ runs on the platform by default. Click
 `$(cloud) Platform` in the status bar and pick "Always run every file in good locally" (or "every
 file in the workspace" for the whole tour): ▶ (and Cmd/Ctrl+Shift+Enter) now runs those files on

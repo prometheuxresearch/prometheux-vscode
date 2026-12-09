@@ -17,6 +17,9 @@ export const STYLES = `
 .px-pager { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .px-pager button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 2px 10px; cursor: pointer; }
 .px-pager button:disabled { opacity: .5; cursor: default; }
+.px-results td.px-why { padding: 0 2px 0 4px; }
+.px-why button { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; font-weight: 600; padding: 0 4px; visibility: hidden; }
+.px-results tr:hover .px-why button, .px-why button:focus { visibility: visible; }
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -31,7 +34,7 @@ function formatCell(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-export function renderTable(table: ResultTable, maxRows: number): HTMLElement {
+export function renderTable(table: ResultTable, maxRows: number, onExplain?: (row: number) => void): HTMLElement {
   const wrapper = el("div");
   const shown = table.rows.slice(0, maxRows);
   const count = table.rows.length > maxRows ? `${maxRows} of ${table.rows.length} rows` : `${table.rows.length} rows`;
@@ -42,6 +45,7 @@ export function renderTable(table: ResultTable, maxRows: number): HTMLElement {
   const scroll = el("div", "px-scroll");
   const grid = el("table");
   const head = el("tr");
+  if (onExplain) head.append(el("th"));
   table.columns.forEach((column, index) => {
     const th = el("th", undefined, column);
     const type = table.types?.[index];
@@ -52,11 +56,19 @@ export function renderTable(table: ResultTable, maxRows: number): HTMLElement {
   thead.append(head);
   grid.append(thead);
   const body = el("tbody");
-  for (const row of shown) {
+  shown.forEach((row, index) => {
     const tr = el("tr");
+    if (onExplain) {
+      const why = el("td", "px-why");
+      const button = el("button", undefined, "?");
+      button.title = "Why is this row here?";
+      button.addEventListener("click", () => onExplain(index));
+      why.append(button);
+      tr.append(why);
+    }
     for (const cell of row) tr.append(el("td", undefined, formatCell(cell)));
     body.append(tr);
-  }
+  });
   grid.append(body);
   scroll.append(grid);
   wrapper.append(scroll);
@@ -66,7 +78,7 @@ export function renderTable(table: ResultTable, maxRows: number): HTMLElement {
 export function renderMessage(
   root: HTMLElement,
   message: ResultsMessage,
-  options: { maxRows: number; onPage?: (page: number) => void },
+  options: { maxRows: number; onPage?: (page: number) => void; onExplain?: (table: string, row: number) => void },
 ): void {
   root.replaceChildren();
   root.className = "px-results";
@@ -84,7 +96,10 @@ export function renderMessage(
   }
   if (message.subtitle) header.append(el("span", "px-subtitle", message.subtitle));
   if (!message.tables.length) root.append(el("div", "px-note", "No output predicates returned rows."));
-  for (const table of message.tables) root.append(renderTable(table, options.maxRows));
+  const onExplain = message.explainable ? options.onExplain : undefined;
+  for (const table of message.tables) {
+    root.append(renderTable(table, options.maxRows, onExplain && ((row) => onExplain(table.name, row))));
+  }
 
   const paging = message.paging;
   if (paging && paging.pageCount > 1 && options.onPage) {

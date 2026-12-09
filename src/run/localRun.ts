@@ -20,8 +20,19 @@ export interface SourceFile {
   text: string;
 }
 
+/** Where a stretch of the assembled program came from. */
+export interface SourceSpan {
+  label: string;
+  path: string;
+  /** 1-based line in the assembled program where the file's text starts. */
+  startLine: number;
+  lineCount: number;
+}
+
 export interface Assembly {
   program: string;
+  /** The entry file first, then each file pulled in; line numbers match the originals. */
+  sources: SourceSpan[];
   /** The files pulled in, in the order they were added. */
   included: string[];
   /** Predicates used but defined nowhere (the run will see them empty). */
@@ -59,11 +70,15 @@ function outputs(text: string): Set<string> {
 }
 
 /** Absolute bind folders; drop the binds of `dropFor` (outputs that must not be written). */
+/** Line breaks of `text`, to keep a replacement on as many lines as what it replaces. */
+const breaks = (text: string) => "\n".repeat((text.match(/\n/g) ?? []).length);
+
+/** Absolute bind folders; drop the binds of `dropFor` (outputs that must not be written). Line numbers are kept. */
 function rewriteBinds(text: string, dir: string, dropFor: Set<string>): string {
   return text.replace(BIND, (whole, pred: string, source: string, folder: string, file: string) => {
-    if (dropFor.has(pred)) return `% (local run: not written) ${whole.replace(/\n/g, " ")}`;
+    if (dropFor.has(pred)) return `% (local run: not written) ${whole.replace(/\n/g, " ")}${breaks(whole)}`;
     const absolute = folder.includes("://") || path.isAbsolute(folder) ? folder : path.resolve(dir, folder);
-    return `@bind("${pred}", "${source}", ${JSON.stringify(absolute)}, "${file}").`;
+    return `@bind("${pred}", "${source}", ${JSON.stringify(absolute)}, "${file}").${breaks(whole)}`;
   });
 }
 
@@ -88,7 +103,11 @@ export async function assemble(
   definers: (name: string) => Promise<SourceFile[]>,
   signal?: AbortSignal,
 ): Promise<Assembly> {
-  const parts: string[] = [rewriteBinds(entry.text, path.dirname(entry.path), outputs(entry.text))];
+  const first = rewriteBinds(entry.text, path.dirname(entry.path), outputs(entry.text));
+  const parts: string[] = [first];
+  const lineCount = (text: string) => text.split("\n").length;
+  const sources: SourceSpan[] = [{ label: entry.label, path: entry.path, startLine: 1, lineCount: lineCount(first) }];
+  let nextLine = lineCount(first) + 1;
   const included: string[] = [];
   const seen = new Set([entry.path]);
   const defined = new Set(predicateDefinitions(entry.text).map((d) => d.name));
@@ -107,14 +126,70 @@ export async function assemble(
         seen.add(file.path);
         included.push(file.label);
         for (const d of predicateDefinitions(file.text)) defined.add(d.name);
-        const body = rewriteBinds(file.text, path.dirname(file.path), new Set()).replace(OUTPUT_OR_POST, "");
+        const body = rewriteBinds(file.text, path.dirname(file.path), new Set()).replace(OUTPUT_OR_POST, (m) => breaks(m));
+        // Joined with "\n\n" plus a header line: the file's text starts two lines further on.
+        sources.push({ label: file.label, path: file.path, startLine: nextLine + 2, lineCount: lineCount(body) });
         parts.push(`% ---- from ${file.label} ----\n${body}`);
+        nextLine += 2 + lineCount(body);
         queue.push(file.text);
       }
     }
   }
   for (const name of defined) undefinedNames.delete(name);
-  return { program: parts.join("\n\n"), included, undefined: [...undefinedNames].sort() };
+  return { program: parts.join("\n\n"), sources, included, undefined: [...undefinedNames].sort() };
+}
+
+/** The file and line (1-based) of a line of the assembled program. */
+export function sourceOf(sources: SourceSpan[], line: number): { label: string; path: string; line: number } | undefined {
+  const span = sources.find((s) => line >= s.startLine && line < s.startLine + s.lineCount);
+  return span && { label: span.label, path: span.path, line: line - span.startLine + 1 };
+}
+
+/** A result row as a Vadalog fact, e.g. reach("a", 2); undefined when a value can't be written (a labelled null). */
+export function factLiteral(predicate: string, row: unknown[], types: string[] = []): string | undefined {
+  const value = (v: unknown, type?: string): string | undefined => {
+    if (v === null || v === undefined || (typeof v === "object" && !Array.isArray(v))) return undefined;
+    if (typeof v === "boolean") return v ? "#T" : "#F";
+    if (typeof v === "number") return type === "DOUBLE" && Number.isInteger(v) ? `${v}.0` : String(v);
+    if (Array.isArray(v)) {
+      const items = v.map((x) => value(x));
+      return items.some((x) => x === undefined) ? undefined : `[${items.join(", ")}]`;
+    }
+    return JSON.stringify(String(v));
+  };
+  const args = row.map((v, i) => value(v, types[i]));
+  return args.some((a) => a === undefined) ? undefined : `${predicate}(${args.join(", ")})`;
+}
+
+export interface ExplainNode {
+  fact: string;
+  predicate: string;
+  kind: "fact" | "input" | "rule" | "aggregate" | "graph";
+  rule?: { line: number; col: number; text: string };
+  source?: string;
+  contributions?: number;
+  truncated?: boolean;
+  children: ExplainNode[];
+}
+
+/** Why `fact` holds: its derivation tree, from `vlite explain --json`. */
+export async function explainLocal(
+  bin: string,
+  program: string,
+  fact: string,
+  params: Record<string, string> = {},
+  signal?: AbortSignal,
+): Promise<ExplainNode> {
+  const flags = Object.entries(params).flatMap(([name, v]) => ["--param", `${name}=${v}`]);
+  const stdout = await runVlite(bin, ["explain", "-", fact, "--json", "--depth", "40", ...flags], program, signal);
+  let answer: { ok: boolean; tree?: ExplainNode; error?: { message: string } };
+  try {
+    answer = JSON.parse(stdout);
+  } catch {
+    throw new VliteUnavailable("vlite gave no JSON answer (explain --json needs a newer vadalog-lite)");
+  }
+  if (!answer.ok || !answer.tree) throw new LocalRunError(answer.error?.message ?? "The row could not be explained");
+  return answer.tree;
 }
 
 interface VliteRunAnswer {

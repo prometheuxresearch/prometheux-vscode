@@ -26,6 +26,7 @@ import { LocalVadalogCheck } from "./vadalog/localDiagnostics";
 import { VadalogDefinitionProvider } from "./vadalog/definitions";
 import { WorkspaceIndex } from "./vadalog/workspaceIndex";
 import { LocalRunner } from "./run/localRunner";
+import { DerivationView } from "./run/derivationView";
 import { RunTargetStatus, runTargetOf } from "./run/runTargetStatus";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
@@ -89,6 +90,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   context.subscriptions.push(runTargets);
   // A local run that meets what only the engine runs (SQL, connectors) offers the platform instead.
   localRunner.runOnPlatform = async (document) => runner.evaluateDocument(document);
+  const derivations = new DerivationView();
+  localRunner.derivations = derivations;
+  context.subscriptions.push(derivations);
   const accountsView = new AccountsView(accounts);
   const onFoundry = () => accounts.active?.account.platform === "foundry";
   // Downloaded ontologies are a Prometheux thing: the Local view lists them on Prometheux accounts.
@@ -423,6 +427,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   updateStatus();
   return {
     results,
+    localRunner,
+    derivations,
     computes,
     local,
     sync,

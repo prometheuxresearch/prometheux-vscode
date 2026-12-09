@@ -175,6 +175,36 @@ function localRunTests() {
     await config().update("run.targets", undefined, vscode.ConfigurationTarget.Workspace);
   });
 
+  test("why is this row here: the tree links each step to its file", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("local_run.vada"));
+    await vscode.window.showTextDocument(document);
+    const originalInput = vscode.window.showInputBox;
+    vscode.window.showInputBox = async () => "6000";
+    try {
+      await vscode.commands.executeCommand("prometheux.runLocally");
+    } finally {
+      vscode.window.showInputBox = originalInput;
+    }
+    const shown = await waitFor(
+      () => (api.results.current?.type === "tables" && api.results.current.explainable && api.results.current.tables[0]?.rows.length === 1 ? api.results.current : undefined),
+      "explainable results",
+    );
+    assert.deepStrictEqual(shown.tables[0].rows, [[3, 9000]]);
+    // What the row's "?" button sends.
+    await api.localRunner.explain("rich", 0);
+    const tree = await waitFor(() => api.derivations.current, "a derivation tree");
+    assert.strictEqual(tree.fact, "rich(3, 9000)");
+    const items = (nodes) => nodes.map((n) => api.derivations.getTreeItem(n));
+    const [root] = api.derivations.getChildren();
+    assert.match(items([root])[0].description, /^rule · local_run\.vada:1$/);
+    const children = items(api.derivations.getChildren(root));
+    const highValue = children.find((i) => i.label === "high_value(3)");
+    assert.match(highValue.description, /concepts\/high_value\.vada:2/);
+    const opened = highValue.command.arguments[0];
+    assert.match(opened.path, /concepts\/high_value\.vada$/);
+    assert.ok(children.some((i) => /^account\(3, 9000\)$/.test(i.label) && /data\.vada:1/.test(i.description)));
+  });
+
   test("a program error shows in the Results panel with its line", async () => {
     const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: "a(1).\nb(X) <- a(X), Y = X / 0, Y > 1.\n@output(\"b\").\n" });
     await vscode.window.showTextDocument(document);

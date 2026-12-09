@@ -13,6 +13,9 @@
   account or compute, results in the Results panel. Pulls in the workspace files that define the
   predicates it uses, asks for runtime `${parameters}` once, reads local CSV binds and writes
   nothing.
+- **Why is this row here?** Rows of a local run have a **?**: it shows the row's derivation tree
+  (rules, aggregates, facts, input rows) in a view next to Results, each step linked to its file and
+  line, across the workspace files the run pulled in.
 - **Choose where ▶ runs, per file or folder**: a status bar item shows whether ▶ runs the open
   file locally or on the platform; click it to make this file, any folder it sits in, or the whole
   workspace always local or always platform. Rules live in the workspace settings (`prometheux.run.targets`, default

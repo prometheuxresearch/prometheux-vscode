@@ -80,3 +80,30 @@ test("a program error carries its position", withVlite, async () => {
     return true;
   });
 });
+
+const { factLiteral, sourceOf, explainLocal } = require("../../out/unit/localRun.cjs");
+
+test("factLiteral writes a row as a fact; labelled nulls can't be", () => {
+  assert.equal(factLiteral("p", ["a \"b\"", 2, 2, true, [1, "x"]], ["STRING", "INT", "DOUBLE", "BOOLEAN", "LIST"]), 'p("a \\"b\\"", 2, 2.0, #T, [1, "x"])');
+  assert.equal(factLiteral("p", [{ labelled_null: 3 }]), undefined);
+});
+
+test("why is Ada's row here: each step points at its own file and line", withVlite, async () => {
+  const good = async (name) => (await definers(name)).filter((f) => f.label.startsWith("good/"));
+  const assembly = await assemble(BIN, file("good/report.vada"), good);
+  const lineOf = (label, needle) => file(label).text.split("\n").findIndex((l) => l.includes(needle)) + 1;
+  const tree = await explainLocal(BIN, assembly.program, 'manager_report("Ada", "Leadership", 6, 730000)', { as_of: "1" });
+  const at = (node) => {
+    const s = node.rule && sourceOf(assembly.sources, node.rule.line);
+    return s && `${s.label}:${s.line}`;
+  };
+  assert.equal(tree.kind, "rule");
+  assert.equal(at(tree), `good/report.vada:${lineOf("good/report.vada", "manager_report(Name")}`);
+  const step = (pred) => tree.children.find((c) => c.predicate === pred);
+  assert.equal(step("employee").kind, "input");
+  assert.equal(step("works_in").kind, "fact");
+  assert.equal(step("team_size").kind, "aggregate");
+  assert.equal(at(step("team_size")), `good/org.vada:${lineOf("good/org.vada", "team_size(M, N) <-")}`);
+  assert.equal(at(step("payroll_under")), `good/payroll.vada:${lineOf("good/payroll.vada", "payroll_under(M, Total) :-")}`);
+  await assert.rejects(explainLocal(BIN, assembly.program, 'manager_report("Nobody", "x", 1, 1)', { as_of: "1" }), /not derived/);
+});

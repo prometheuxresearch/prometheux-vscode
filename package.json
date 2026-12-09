@@ -94,6 +94,10 @@
           "id": "prometheux.results",
           "type": "webview",
           "name": "Results"
+        },
+        {
+          "id": "prometheux.derivation",
+          "name": "Why is this row here?"
         }
       ]
     },
@@ -121,6 +125,10 @@
         "view": "prometheux.local",
         "when": "workspaceFolderCount > 0",
         "contents": "This workspace has no files yet.\n[New Vadalog File](command:prometheux.newVadalogFile)"
+      },
+      {
+        "view": "prometheux.derivation",
+        "contents": "Run a Vadalog file locally (⚡), then click the ? next to a row in Results to see how it was derived: each rule, fact and input, linked to where it is written."
       }
     ],
     "commands": [
