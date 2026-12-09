@@ -22,6 +22,8 @@ export const STYLES = `
 .px-results tr:hover .px-why button, .px-why button:focus { visibility: visible; }
 .px-why-empty { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; padding: 0 0 0 8px; font: inherit; }
 .px-why-empty:hover { text-decoration: underline; }
+.px-results tr.px-added td { background: var(--vscode-diffEditor-insertedTextBackground, rgba(155,185,85,.2)); }
+.px-results tr.px-removed td { background: var(--vscode-diffEditor-removedTextBackground, rgba(255,0,0,.2)); text-decoration: line-through; opacity: .8; }
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -47,6 +49,7 @@ export function renderTable(
   const count = table.rows.length > maxRows ? `${maxRows} of ${table.rows.length} rows` : `${table.rows.length} rows`;
   const name = el("div", "px-table-name", `${table.name} `);
   name.append(el("span", "px-note", `(${count})`));
+  if (table.note) name.append(el("span", "px-note", ` · ${table.note}`));
   if (onWhyEmpty && table.rows.length === 0) {
     const why = el("button", "px-why-empty", "Why is this empty?");
     why.addEventListener("click", () => onWhyEmpty());
@@ -70,7 +73,10 @@ export function renderTable(
   const body = el("tbody");
   shown.forEach((row, index) => {
     const tr = el("tr");
-    if (onExplain) {
+    const mark = table.marks?.[index];
+    if (mark) tr.className = `px-${mark}`;
+    if (onExplain && mark === "removed") tr.append(el("td"));
+    else if (onExplain) {
       const why = el("td", "px-why");
       const button = el("button", undefined, "?");
       button.title = "Why is this row here?";

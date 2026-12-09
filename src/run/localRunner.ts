@@ -73,6 +73,27 @@ export class LocalRunner {
     return values;
   }
 
+  /** The `${param}` values remembered for this workspace (from earlier runs). */
+  savedParams(): Record<string, string> {
+    return this.state.get<Record<string, string>>("prometheux.localRun.params", {});
+  }
+
+  /**
+   * Show tables from a local program in Results, with "why is this row here?" and "why is this
+   * empty?" on them (used by live results and the scratch console).
+   */
+  async present(
+    title: string,
+    subtitle: string,
+    tables: ResultTable[],
+    context: { bin: string; program: string; sources: SourceSpan[]; params: Record<string, string> },
+  ): Promise<void> {
+    this.last = { ...context, tables };
+    const onExplain = this.derivations ? (table: string, row: number) => void this.explain(table, row) : undefined;
+    const onWhyEmpty = this.derivations ? (table: string) => void this.whyEmptyOfLast(table) : undefined;
+    await this.results.show({ type: "tables", title, subtitle, tables, explainable: !!onExplain }, undefined, onExplain, onWhyEmpty);
+  }
+
   /** The program to run for a document (with the workspace files it needs) and its parameter values. */
   private async prepare(document: vscode.TextDocument, bin: string, signal?: AbortSignal) {
     const entry: SourceFile = { label: vscode.workspace.asRelativePath(document.uri), path: document.uri.fsPath, text: document.getText() };

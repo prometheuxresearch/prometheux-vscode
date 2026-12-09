@@ -238,8 +238,10 @@ export async function runLocal(
   maxRows: number,
   signal?: AbortSignal,
   params: Record<string, string> = {},
+  /** Every derived predicate, not only the @output ones (live results). */
+  everything = false,
 ): Promise<LocalRun> {
-  const all = outputs(program).size === 0 ? ["--all"] : [];
+  const all = everything || outputs(program).size === 0 ? ["--all"] : [];
   const flags = Object.entries(params).flatMap(([name, value]) => ["--param", `${name}=${value}`]);
   const stdout = await runVlite(
     bin,

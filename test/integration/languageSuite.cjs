@@ -263,12 +263,55 @@ function localRunTests() {
   });
 }
 
+function liveTests() {
+  let api;
+  const lenses = async (document) =>
+    ((await vscode.commands.executeCommand("vscode.executeCodeLensProvider", document.uri)) ?? [])
+      .map((l) => l.command?.title ?? "")
+      .filter((t) => t.includes("$(pulse)") || t.includes("Live results"));
+  suiteSetup(async () => {
+    api = await vscode.extensions.getExtension("prometheux.prometheux").activate();
+  });
+
+  test("each rule shows its rows live, and what an edit changed since saved", async () => {
+    const document = await vscode.workspace.openTextDocument(uri("good.vada"));
+    const editor = await vscode.window.showTextDocument(document);
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the live lens");
+    await editor.edit((e) => e.insert(new vscode.Position(0, 0), "e(2, 3).\n"));
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 2 rows · +1 since saved"), "the lens after an edit");
+    // Click the lens: the rows, with the added one marked.
+    await vscode.commands.executeCommand("prometheux.live.show", document.uri, "reach");
+    const shown = await waitFor(() => (api.results.current?.type === "tables" && api.results.current.title.startsWith("reach") ? api.results.current : undefined), "live rows");
+    const [table] = shown.tables;
+    assert.deepStrictEqual(table.rows, [[1, 2], [2, 3]]);
+    assert.deepStrictEqual(table.marks, [null, "added"]);
+    assert.strictEqual(table.note, "+1 since saved");
+    await vscode.commands.executeCommand("undo");
+    await waitFor(async () => (await lenses(document)).includes("$(pulse) reach · 1 row"), "the lens after undo");
+  });
+
+  test("the scratch console runs ad-hoc rules against the file, live", async () => {
+    const base = await vscode.workspace.openTextDocument(uri("good.vada"));
+    await vscode.window.showTextDocument(base);
+    const scratch = await api.live.openScratch(base.uri);
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document === scratch);
+    await editor.edit((e) => e.insert(new vscode.Position(scratch.lineCount - 1, 0), "starts(X) <- reach(X, _).\n"));
+    const shown = await waitFor(
+      () => (api.results.current?.type === "tables" && api.results.current.title.startsWith("scratch") ? api.results.current : undefined),
+      "scratch results",
+    );
+    assert.deepStrictEqual(shown.tables.map((t) => [t.name, t.rows]), [["starts", [[1]]]]);
+    await waitFor(async () => (await lenses(scratch)).includes("$(pulse) starts · 1 row"), "the scratch lens");
+  });
+}
+
 exports.run = () => {
   const mocha = new Mocha({ ui: "tdd", timeout: 60_000, color: true });
   mocha.suite.emit("pre-require", global, "suite", mocha);
   suite("Go to Definition", definitionTests);
   suite("Local Vadalog check", localCheckTests);
   suite("Run Locally", localRunTests);
+  suite("Live results", liveTests);
   return new Promise((resolve, reject) => {
     mocha.run((failures) => (failures ? reject(new Error(`${failures} test(s) failed`)) : resolve()));
   });

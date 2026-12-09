@@ -6,6 +6,10 @@ export interface ResultTable {
   columns: string[];
   types?: string[];
   rows: unknown[][];
+  /** Per row: added or removed since a baseline (live results), for highlighting. */
+  marks?: ("added" | "removed" | null)[];
+  /** A note shown next to the table name, e.g. "+2 −1 since saved". */
+  note?: string;
 }
 
 export interface Paging {

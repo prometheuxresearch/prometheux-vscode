@@ -129,6 +129,13 @@ not on your PATH. Everything else works without it.
   source in the open file, or in the workspace's other Vadalog files when the file doesn't define
   it (the concepts of a downloaded ontology). Works on files that don't parse yet, and from inside
   annotation strings such as `@output("reach")`.
+- **Live results**: while you edit, the file runs on vadalog-lite in the background and each rule
+  shows what it derives right above it: `reach · 6 rows · +2 −1 since saved`. Click it for the
+  rows, with what your unsaved edits added (green) and removed (struck through) marked; saving makes
+  the current results the new baseline. Off for a file whose run takes over 2 s or that needs the
+  engine (a click turns it back on); `prometheux.live.enabled` turns it off everywhere.
+- **Scratch console** (🧪 in the editor title): a side document whose rules run against everything
+  the file derives, live, results in Results. Ask ad-hoc questions without touching the file.
 - **Run Locally** (⚡ in the editor title, Cmd/Ctrl+Alt+Enter): runs the file on vadalog-lite in
   milliseconds, no account or compute, rows in the Results panel. Workspace files that define
   predicates the file uses are pulled in (their `@output`s left out), runtime `${parameters}` are
@@ -276,6 +283,7 @@ program are exchanged.
 | `prometheux.validateOnSave` | `true` | Validate on the platform when saving. |
 | `prometheux.run.defaultTarget` | `platform` | Where ▶ runs a workspace file no rule covers: `platform` or `local`. |
 | `prometheux.run.targets` | `{}` | Where ▶ runs files, by path or glob: `{ "<path or glob>": "local" \| "platform" }`. |
+| `prometheux.live.enabled` | `true` | Live results above each rule while you edit. |
 | `prometheux.localCheck.enabled` | `true` | Check Vadalog while you type with vadalog-lite. |
 | `prometheux.localCheck.vlitePath` | *(empty)* | The `vlite` binary; empty = the one shipped with the extension, else `vlite` on PATH. |
 | `prometheux.pxPath` | `px` | The px CLI, for downloading ontologies. |

@@ -27,6 +27,14 @@ the others, so Cmd+click (or F12) moves between them.
 | `report.vada` | One rule reading four predicates from three files. Cmd+click each: `employee` → the `@bind`, `works_in` → the facts, `team_size` → `org.vada`, `payroll_under` → `payroll.vada`. Cmd+hover shows the definition without leaving the file. |
 | `engine_only.vada` | Valid on the engine, not runnable locally: blue information on the iceberg `@bind`, the SQL body and `as_date`. `@model` gets nothing. |
 
+**Live results:** open `ownership/control.vada`: above each rule, the rows it derives (`ubo · 1,160
+rows`). Change `T > 0.5` to `T > 0.7` and watch every lens update as you type: `ubo` drops to 294
+rows (`−866 since saved`). Click `empire`'s lens (156 → 107 owners): the rows your edit added are
+green, the ones it removed struck through (an owner whose company count changed shows as one of
+each). Lists over the row cap (`prometheux.results.maxRows`, 1,000) compare counts only. Undo, or
+save to make it the new baseline. **Scratch:** click 🧪 in the editor title and type
+`sanctioned_ubo(P, C) <- ubo(P, C), person(P, _, _, 1).`: the answer shows in Results as you type.
+
 **Run it:** in `report.vada`, click ⚡ in the editor title (or Cmd/Ctrl+Alt+Enter). It pulls in
 `people.vada`, `org.vada` and `payroll.vada`, asks for `as_of` (any value, e.g. `2026-12-08`), and the
 Results panel shows four managers, Ada first with a team of 6 and 730,000 of payroll. ⚡ on
