@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.7 — 2026-12-09
+
+- **`{{ONTOLOGY}}` in osdk binds runs on Foundry.** The bind completion writes the ontology as
+  `{{ONTOLOGY}}`, but a run sent it as is and Foundry answered `OntologyNotFound`. Running,
+  validating and analysing a file on a Foundry account now fill in the account's ontology, in the
+  editor and in `run_vadalog`.
+- **Run without applying Actions:** with `prometheux.foundry.applyOutputs` off, a run on a
+  Foundry account returns the rows its output Actions would receive and changes nothing. It is on
+  by default, as before.
+
 ## 0.2.6 — 2026-12-07
 
 - **Works with the platform's project API again.** The platform serves projects under

@@ -88,7 +88,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     const active = accounts.active;
     if (active?.account.platform === "foundry") {
       const { url, ontology, functionSuffix } = active.account;
-      return new FoundryBackend({ url, token: active.token, ontology: ontology ?? "", functionSuffix });
+      const applyOutputs = vscode.workspace.getConfiguration("prometheux").get<boolean>("foundry.applyOutputs", true);
+      return new FoundryBackend({ url, token: active.token, ontology: ontology ?? "", functionSuffix, applyOutputs });
     }
     if (active?.account.platform === "prometheux") {
       return new PrometheuxBackend(connections.requireClient(), () => computes.compute());

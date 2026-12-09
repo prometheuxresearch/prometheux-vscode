@@ -2,7 +2,7 @@
   "name": "prometheux",
   "displayName": "Prometheux",
   "description": "Build, run and explore Prometheux ontologies and Vadalog concepts from VS Code, Cursor and VSCodium.",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "publisher": "prometheux",
   "author": "Prometheux Limited",
   "license": "SEE LICENSE IN LICENSE",
@@ -599,6 +599,11 @@
           "type": "string",
           "default": "px",
           "markdownDescription": "Path to the [px CLI](https://github.com/prometheuxresearch/prometheux-cli), used by **Download to Workspace** and **Update from Platform** (`pipx install prometheux`)."
+        },
+        "prometheux.foundry.applyOutputs": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "On a **Palantir Foundry** account, whether running a file applies the Actions its output `@bind`s name. Off, a run returns the rows those Actions would receive and changes nothing."
         },
         "prometheux.run.maxParallel": {
           "type": "integer",

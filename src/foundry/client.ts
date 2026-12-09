@@ -23,7 +23,12 @@ export interface FoundrySettings {
   // The ontology the functions are registered in: its RID or API name.
   ontology: string;
   functionSuffix?: string;
+  // Whether a run applies the output binds' Actions. Unset leaves it to the engine, which applies them.
+  applyOutputs?: boolean;
 }
+
+/** What osdk binds name in place of the ontology; a run on a Foundry account fills in its own. */
+export const ONTOLOGY_PLACEHOLDER = "{{ONTOLOGY}}";
 
 /** Rows of an evaluation, as the engine returns them (`data` of runPX). */
 export interface Evaluation {
@@ -104,8 +109,12 @@ export class FoundryClient {
   }
 
   /** What a program reads and writes (its predicates and binds), without running it. */
+  private bindOntology(program: string): string {
+    return program.replaceAll(ONTOLOGY_PLACEHOLDER, this.settings.ontology);
+  }
+
   async analyze(program: string, signal?: AbortSignal): Promise<ProgramAnalysis> {
-    const result = await this.execute(this.names.analyze, { program }, signal);
+    const result = await this.execute(this.names.analyze, { program: this.bindOntology(program) }, signal);
     if (!isRecord(result)) throw new FoundryError("analyze returned an unreadable result");
     if (result.ok !== true)
       throw new FoundryError(
@@ -124,16 +133,22 @@ export class FoundryClient {
 
   /** Checks that a program parses: undefined when it does, the engine's message otherwise. */
   async validate(program: string, signal?: AbortSignal): Promise<string | undefined> {
-    const result = await this.execute(this.names.validate, { program }, signal);
+    const result = await this.execute(this.names.validate, { program: this.bindOntology(program) }, signal);
     if (!isRecord(result)) throw new FoundryError("validate returned an unreadable result");
     return result.valid === true ? undefined : String(result.message ?? "The program is not valid.");
   }
 
   /** Evaluates a program; `id` lets `stop` end it. */
   async run(program: string, id?: string, signal?: AbortSignal): Promise<Evaluation> {
+    const { applyOutputs } = this.settings;
     const raw = await this.execute(
       this.names.run,
-      { program, measureElapsedTime: "true", ...(id ? { id } : {}) },
+      {
+        program: this.bindOntology(program),
+        measureElapsedTime: "true",
+        ...(id ? { id } : {}),
+        ...(applyOutputs === undefined ? {} : { applyOutputs: applyOutputs ? "on" : "off" }),
+      },
       signal,
     );
     const parsed: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
