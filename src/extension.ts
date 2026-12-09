@@ -61,6 +61,9 @@ function command(id: string, handler: (...args: never[]) => unknown): vscode.Dis
 /** Returned by `activate`; only the integration tests use it. */
 export interface ExtensionApi {
   results: ResultsView;
+  /** Local runs and their "why is this row here?" trees (used by the integration tests). */
+  localRunner: LocalRunner;
+  derivations: DerivationView;
   accounts: AccountManager;
   accountEditor: AccountEditor;
   /** The extension's storage, so tests can seed what an older version left behind. */
