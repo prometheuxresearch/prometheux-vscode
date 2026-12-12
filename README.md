@@ -232,7 +232,7 @@ program are exchanged.
 - Set `prometheux.assistant.runEndpoint` to run on a raw engine (e.g. a local dev engine) instead of
   the active account.
 - **Choose the model:** the service's default model needs no setup. To generate with another of
-  its models (Claude Sonnet or Opus, GPT-5, …), run **Prometheux: Set Vadalog Assistant Key** with
+  its models (such as Claude Sonnet or Opus; **Choose Vadalog Assistant Model** lists them), run **Prometheux: Set Vadalog Assistant Key** with
   the service key Prometheux gave you (kept in VS Code's secret storage), then **Prometheux: Choose
   Vadalog Assistant Model**, or set `prometheux.assistant.model`. An agent can also pass `model`
   to a single Generate Vadalog call.
