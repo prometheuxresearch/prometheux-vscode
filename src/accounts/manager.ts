@@ -72,6 +72,8 @@ export class AccountManager implements vscode.Disposable {
     private readonly secrets: vscode.SecretStorage,
     private readonly globalState: vscode.Memento,
     private readonly workspaceState: vscode.Memento,
+    private readonly settings: () => Pick<vscode.WorkspaceConfiguration, "get"> = () =>
+      vscode.workspace.getConfiguration("prometheux"),
   ) {
     // `px login` / `px logout` in a terminal add or remove the px login account without a reload.
     const pxConfig = vscode.workspace.createFileSystemWatcher(
@@ -177,7 +179,7 @@ export class AccountManager implements vscode.Disposable {
     await this.removeDuplicates();
     if (this.globalState.get<boolean>(MIGRATED_KEY)) return;
     await this.globalState.update(MIGRATED_KEY, true);
-    const config = vscode.workspace.getConfiguration("prometheux");
+    const config = this.settings();
     const legacy: LegacyConnections = { runTarget: config.get<string>("runTarget") };
     const apiUrl = normalizeUrl(config.get<string>("apiUrl") ?? "");
     const apiToken = apiUrl ? await this.secrets.get(LEGACY_PROMETHEUX_SECRET + apiUrl) : undefined;
