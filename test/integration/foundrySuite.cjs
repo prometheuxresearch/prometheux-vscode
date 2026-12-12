@@ -150,6 +150,18 @@ function tests() {
     if (real) assert.deepStrictEqual(shown.tables[0].rows, [["c1", "c2"]]);
   });
 
+  test("Run on an unsaved Vadalog tab asks to save it as a .vada file, not for a Prometheux account", async () => {
+    const document = await vscode.workspace.openTextDocument({ language: "vadalog", content: 'a(1).\n@output("a").\n' });
+    await vscode.window.showTextDocument(document);
+    const before = real ? 0 : (await requests()).length;
+    await vscode.commands.executeCommand("prometheux.run");
+    const shown = api.results.current;
+    assert.strictEqual(shown?.type, "error", JSON.stringify(shown));
+    assert.match(shown.message, /saved on disk \(\.vada or \.vadalog\)/);
+    if (!real) assert.strictEqual((await requests()).length, before, "nothing was sent to Foundry");
+    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+  });
+
   test("a file without @output is reported by name, before anything runs", async () => {
     await vscode.commands.executeCommand("prometheux.runFiles", uri("broken"));
     const shown = api.results.current;
