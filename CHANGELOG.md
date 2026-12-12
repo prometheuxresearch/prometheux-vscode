@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.8 — 2026-12-12
+
+- **Choose the model that generates Vadalog.** `prometheux.assistant.model` (or **Prometheux:
+  Choose Vadalog Assistant Model**, which lists what the service offers) picks the model behind
+  the **Generate Vadalog** tool, and the tool accepts a `model` per call. The service's default
+  model needs nothing; every other model needs a Prometheux service key, set with **Prometheux:
+  Set Vadalog Assistant Key** and kept in VS Code's secret storage. The Vadalog reference stays
+  on the service whichever model answers. The standalone MCP server (`@pmtx/vadalog-mcp` 0.2.0)
+  reads the same choice from `PROMETHEUX_ASSISTANT_MODEL` and `PROMETHEUX_ASSISTANT_KEY`.
+- **The Vadalog tools connect in recent Cursor versions.** Cursor stopped sending the headers the
+  extension registers its MCP server with, so the connection was refused and Cursor reported
+  `Invalid OAuth error response`. The server's per-window secret is now part of its URL.
+
 ## 0.2.7 — 2026-12-09
 
 - **`{{ONTOLOGY}}` in osdk binds runs on Foundry.** The bind completion writes the ontology as

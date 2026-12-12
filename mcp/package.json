@@ -1,6 +1,6 @@
 {
   "name": "@pmtx/vadalog-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local MCP server for Vadalog (Prometheux): generate and run Vadalog from any MCP client (Claude Code, Codex, Cursor, …).",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Prometheux Limited",

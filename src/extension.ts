@@ -20,7 +20,8 @@ import { Runner } from "./runner";
 import { type Backend, FoundryBackend, PrometheuxBackend } from "./run/backend";
 import { FilesRunner } from "./run/filesRunner";
 import { PlatformValidator } from "./validation";
-import { type AssistantBackend, runViaEngineRest } from "./vadalog/assistant";
+import { type AssistantBackend, runViaEngineRest, useAssistantSecrets } from "./vadalog/assistant";
+import { chooseAssistantModel, promptAssistantKey } from "./vadalog/assistantCommands";
 import { registerVadalogCompletion } from "./vadalog/completion";
 import { registerCursorRules } from "./vadalog/cursorPlugin";
 import { registerVadalogMcp } from "./vadalog/mcp";
@@ -395,6 +396,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     },
     validateTarget: accountLabel,
   };
+  useAssistantSecrets(context.secrets);
+  context.subscriptions.push(
+    command("prometheux.assistant.setKey", () => promptAssistantKey()),
+    command("prometheux.assistant.chooseModel", () => chooseAssistantModel()),
+  );
   registerVadalogTool(context, assistantBackend);
   void registerVadalogMcp(context, assistantBackend).catch((error) =>
     output.appendLine(`Vadalog MCP server not started: ${errorMessage(error)}`),
