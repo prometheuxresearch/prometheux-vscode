@@ -9,6 +9,9 @@
   Set Vadalog Assistant Key** and kept in VS Code's secret storage. The Vadalog reference stays
   on the service whichever model answers. The standalone MCP server (`@pmtx/vadalog-mcp` 0.2.0)
   reads the same choice from `PROMETHEUX_ASSISTANT_MODEL` and `PROMETHEUX_ASSISTANT_KEY`.
+- **The Vadalog tools connect in recent Cursor versions.** Cursor stopped sending the headers the
+  extension registers its MCP server with, so the connection was refused and Cursor reported
+  `Invalid OAuth error response`. The server's per-window secret is now part of its URL.
 
 ## 0.2.7 — 2026-12-09
 
