@@ -1,7 +1,8 @@
 // Standalone local MCP server for Vadalog (Prometheux). Runs over stdio, so ANY MCP client can use
 // it — Cursor (via .cursor/mcp.json), Claude Code, Codex, Windsurf, Zed, … — not just the VS Code /
 // Cursor extension. It exposes the same two tools the extension registers:
-//   generate_vadalog  — natural language → runnable Vadalog, via the remote service (no credentials)
+//   generate_vadalog  — natural language → runnable Vadalog, via the remote service (a service key
+//                       only for a model other than the service's default)
 //   run_vadalog       — execute on your engine (Foundry or a raw engine REST endpoint)
 // Configuration is entirely through environment variables (see README). IMPORTANT: stdout is the
 // MCP JSON-RPC channel — all logging must go to stderr (console.error), never console.log.
@@ -12,10 +13,12 @@ import { generateVadalog } from "./generate";
 import { resolveEngine } from "./engine";
 
 const ASSISTANT_URL = process.env.PROMETHEUX_ASSISTANT_URL?.trim() || "https://vadalog.onpx.ai";
+const ASSISTANT_MODEL = process.env.PROMETHEUX_ASSISTANT_MODEL?.trim() || undefined;
+const ASSISTANT_KEY = process.env.PROMETHEUX_ASSISTANT_KEY?.trim() || undefined;
 
 async function main(): Promise<void> {
   const engine = resolveEngine(process.env);
-  const server = new McpServer({ name: "prometheux-vadalog", version: "0.1.0" });
+  const server = new McpServer({ name: "prometheux-vadalog", version: "0.2.0" });
 
   server.registerTool(
     "generate_vadalog",
@@ -35,12 +38,21 @@ async function main(): Promise<void> {
           .string()
           .optional()
           .describe("Optional existing Vadalog code, a schema, or input predicates to build on."),
+        model: z
+          .string()
+          .optional()
+          .describe(
+            "Optional. The generation model, e.g. anthropic:claude-opus-5-5; omit to use the configured one. " +
+              "Models other than the service default need a Prometheux service key.",
+          ),
       },
     },
-    async ({ query, context }) => {
+    async ({ query, context, model: requestedModel }) => {
       try {
         const { code, response, model, valid, validationError } = await generateVadalog(ASSISTANT_URL, query, {
           context,
+          model: requestedModel?.trim() || ASSISTANT_MODEL,
+          key: ASSISTANT_KEY,
           validate: engine?.validate,
         });
         if (!code) {

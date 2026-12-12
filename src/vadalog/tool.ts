@@ -16,6 +16,7 @@ import { generationText, runFailedText, runText } from "./toolText";
 interface GenerateInput {
   query: string;
   context?: string;
+  model?: string;
 }
 
 interface RunInput {
@@ -33,13 +34,14 @@ class VadalogGenerateTool implements vscode.LanguageModelTool<GenerateInput> {
     options: vscode.LanguageModelToolInvocationOptions<GenerateInput>,
     token: vscode.CancellationToken,
   ): Promise<vscode.LanguageModelToolResult> {
-    const { query, context } = options.input;
+    const { query, context, model } = options.input;
     const controller = new AbortController();
     const sub = token.onCancellationRequested(() => controller.abort());
     try {
       const target = this.backend.validateTarget();
       const generation = await generateValidatedVadalog(query, {
         context,
+        model,
         signal: controller.signal,
         validate: this.backend.validate,
       });

@@ -2,6 +2,7 @@
 // prompt / reference stays server-side: only the request and the generated program cross the
 // wire. No `vscode` import — this runs in a plain Node MCP server. Mirrors the extension's
 // src/vadalog/assistant.ts generate-and-validate logic.
+import { requestVadalog } from "../../src/vadalog/service";
 
 /** Checks a program on an engine; returns the error message, or undefined when it is valid. */
 export type Validator = (program: string) => Promise<string | undefined>;
@@ -19,57 +20,36 @@ export interface Generation {
   validationError?: string;
 }
 
-/**
- * Extract the Vadalog program from the answer. Tolerates an UNCLOSED final code fence: a very
- * large answer can be truncated mid-program (no closing ```), and we still want to surface it
- * rather than return nothing.
- */
-function extractCode(text: string): string | undefined {
-  const closed = /```(?:vadalog|prolog)?\s*\n([\s\S]*?)```/.exec(text);
-  if (closed) return closed[1].trim();
-  const open = /```(?:vadalog|prolog)?\s*\n([\s\S]*)$/.exec(text);
-  return open ? open[1].trim() : undefined;
-}
-
-interface ServiceResponse {
-  response?: string;
-  metadata?: { model?: string };
-  error?: string;
-  details?: string;
-}
-
-async function callService(
-  baseUrl: string,
-  query: string,
-  context?: string,
-  signal?: AbortSignal,
-): Promise<{ code?: string; response: string; model?: string }> {
-  const response = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/vadalog`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, context }),
-    signal,
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Vadalog assistant failed (HTTP ${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`);
-  }
-  const data = (await response.json()) as ServiceResponse;
-  const text = data.response ?? "";
-  return { code: extractCode(text), response: text, model: data.metadata?.model };
-}
+const KEY_HINT = "Set PROMETHEUX_ASSISTANT_KEY to a Prometheux service key that allows this model.";
 
 /**
  * Generate a Vadalog program and, when a validator is given, validate it on the engine and ask
  * the service to self-correct validation errors (validation only — no execution, no writes).
+ * `model` picks one of the service's models (GET /api/models); `key` is the Prometheux service
+ * key that models other than the default need.
  */
 export async function generateVadalog(
   baseUrl: string,
   query: string,
-  options: { context?: string; validate?: Validator; maxFixAttempts?: number; signal?: AbortSignal } = {},
+  options: {
+    context?: string;
+    model?: string;
+    key?: string;
+    validate?: Validator;
+    maxFixAttempts?: number;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<Generation> {
   const maxAttempts = Math.max(0, options.maxFixAttempts ?? 2);
-  let gen = await callService(baseUrl, query, options.context, options.signal);
+  const ask = (text: string) =>
+    requestVadalog(baseUrl, text, {
+      context: options.context,
+      model: options.model,
+      key: options.key,
+      signal: options.signal,
+      keyHint: KEY_HINT,
+    });
+  let gen: Generation = await ask(query);
   if (!options.validate || !gen.code) return gen;
 
   let lastError: string | undefined;
@@ -86,12 +66,9 @@ export async function generateVadalog(
     if (!error) return { ...gen, valid: true };
     lastError = error;
     if (attempt === maxAttempts) break;
-    gen = await callService(
-      baseUrl,
+    gen = await ask(
       `The following Vadalog program failed validation on the engine with this error:\n${error}\n\n` +
         `Program:\n${code}\n\nReturn a corrected, runnable Vadalog program that fixes the error.`,
-      options.context,
-      options.signal,
     );
   }
   return { ...gen, valid: false, validationError: lastError };

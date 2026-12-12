@@ -2,7 +2,7 @@
   "name": "prometheux",
   "displayName": "Prometheux",
   "description": "Build, run and explore Prometheux ontologies and Vadalog concepts from VS Code, Cursor and VSCodium.",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "publisher": "prometheux",
   "author": "Prometheux Limited",
   "license": "SEE LICENSE IN LICENSE",
@@ -198,6 +198,16 @@
       {
         "command": "prometheux.showOutput",
         "title": "Show Log",
+        "category": "Prometheux"
+      },
+      {
+        "command": "prometheux.assistant.chooseModel",
+        "title": "Choose Vadalog Assistant Model",
+        "category": "Prometheux"
+      },
+      {
+        "command": "prometheux.assistant.setKey",
+        "title": "Set Vadalog Assistant Key",
         "category": "Prometheux"
       },
       {
@@ -616,6 +626,11 @@
           "default": "https://vadalog.onpx.ai",
           "markdownDescription": "Base URL of the Vadalog AI service used by the **Generate Vadalog** language-model tool. The Vadalog reference stays on the service; only your request and the generated program are exchanged."
         },
+        "prometheux.assistant.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The model the Vadalog AI service generates with, e.g. `anthropic:claude-opus-5-5` or `azure:gpt-5`. Empty uses the service's default model. Every other model needs a Prometheux service key: run **Prometheux: Set Vadalog Assistant Key**, and **Prometheux: Choose Vadalog Assistant Model** to pick from the service's list."
+        },
         "prometheux.assistant.autoValidate": {
           "type": "boolean",
           "default": true,
@@ -658,6 +673,10 @@
             "context": {
               "type": "string",
               "description": "Optional extra context: existing Vadalog code, a schema, input predicates, or a file snippet to build on."
+            },
+            "model": {
+              "type": "string",
+              "description": "Optional. The generation model, e.g. anthropic:claude-opus-5-5; omit to use the configured one. Models other than the service default need a Prometheux service key."
             }
           },
           "required": [
@@ -752,7 +771,7 @@
     "vscode:prepublish": "npm run build -- --production",
     "test:integration": "npm run build && node test/integration/runTest.mjs",
     "test:foundry": "npm run build && node test/integration/runFoundryTest.mjs",
-    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
+    "test:unit": "esbuild src/programAssembly.ts --bundle --format=cjs --outfile=out/unit/programAssembly.cjs --log-level=warning && esbuild src/run/index.ts --bundle --platform=node --format=cjs --outfile=out/unit/run.cjs --log-level=warning && esbuild src/vadalog/mcpHttp.ts src/vadalog/toolText.ts src/vadalog/service.ts --bundle --platform=node --format=cjs --packages=external --outdir=out/unit/vadalog --log-level=warning && esbuild src/vadalog/osdkBinds.ts --bundle --platform=node --format=cjs --outfile=out/unit/osdkBinds.cjs --log-level=warning && node --test 'test/unit/*.test.mjs'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

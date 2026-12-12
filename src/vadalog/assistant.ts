@@ -4,7 +4,12 @@
 // server-side (the IP never ships to the client — only the request and the
 // generated program cross the wire). Like src/foundry/client.ts it is its own
 // small client, not the prometheux-chain SDK.
+//
+// The model comes from the tool call or the `prometheux.assistant.model` setting. Models
+// other than the service's default need a Prometheux service key, kept in SecretStorage
+// under the service URL it was set for, so it is only ever sent to that URL.
 import * as vscode from "vscode";
+import { listServiceModels, requestVadalog, type ServiceModels } from "./service";
 import type { RunResult } from "./toolText";
 
 export type { RunResult } from "./toolText";
@@ -14,12 +19,20 @@ export interface VadalogGeneration {
   code: string | undefined;
   /** The full assistant answer (prose + code) as returned by the service. */
   response: string;
-  /** Model that produced it, e.g. "claude-haiku-5-5". */
+  /** Model that produced it, e.g. "anthropic:claude-haiku-5-5". */
   model?: string;
 }
 
 const DEFAULT_URL = "https://vadalog.onpx.ai";
-const CODE_BLOCK = /```(?:vadalog|prolog)?\s*\n([\s\S]*?)```/;
+const KEY_PREFIX = "prometheux.assistant.key:";
+const KEY_HINT = 'Run "Prometheux: Set Vadalog Assistant Key" with a Prometheux service key that allows this model.';
+
+let secrets: vscode.SecretStorage | undefined;
+
+/** Give the assistant the extension's SecretStorage, where the service key lives. */
+export function useAssistantSecrets(storage: vscode.SecretStorage): void {
+  secrets = storage;
+}
 
 /** The service base URL, from the `prometheux.assistant.url` setting or the default. */
 export function assistantUrl(): string {
@@ -27,31 +40,42 @@ export function assistantUrl(): string {
   return (configured?.trim() || DEFAULT_URL).replace(/\/+$/, "");
 }
 
-interface VadalogResponse {
-  response?: string;
-  metadata?: { model?: string };
-  error?: string;
-  details?: string;
+/** The `prometheux.assistant.model` setting; undefined uses the service's default model. */
+export function assistantModel(): string | undefined {
+  return vscode.workspace.getConfiguration("prometheux").get<string>("assistant.model")?.trim() || undefined;
+}
+
+/** The service key set for the current service URL. */
+export async function assistantKey(): Promise<string | undefined> {
+  return (await secrets?.get(KEY_PREFIX + assistantUrl())) || undefined;
+}
+
+/** Store (or, with an empty key, remove) the service key for the current service URL. */
+export async function setAssistantKey(key: string | undefined): Promise<void> {
+  if (!secrets) throw new Error("The extension is not activated.");
+  const id = KEY_PREFIX + assistantUrl();
+  if (key?.trim()) await secrets.store(id, key.trim());
+  else await secrets.delete(id);
+}
+
+/** The service's models, and which of them the stored key (or no key) may use. */
+export async function assistantModels(): Promise<ServiceModels> {
+  return listServiceModels(assistantUrl(), await assistantKey(), KEY_HINT);
 }
 
 /** Turn a natural-language request into a runnable Vadalog program. */
 export async function generateVadalog(
   query: string,
-  options: { context?: string; signal?: AbortSignal } = {},
+  options: { context?: string; model?: string; signal?: AbortSignal } = {},
 ): Promise<VadalogGeneration> {
-  const response = await fetch(`${assistantUrl()}/api/vadalog`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, context: options.context }),
+  const answer = await requestVadalog(assistantUrl(), query, {
+    context: options.context,
+    model: options.model?.trim() || assistantModel(),
+    key: await assistantKey(),
     signal: options.signal,
+    keyHint: KEY_HINT,
   });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Vadalog assistant failed (HTTP ${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`);
-  }
-  const data = (await response.json()) as VadalogResponse;
-  const text = data.response ?? "";
-  return { code: CODE_BLOCK.exec(text)?.[1]?.trim(), response: text, model: data.metadata?.model };
+  return { code: answer.code, response: answer.response, model: answer.model };
 }
 
 /** Checks a program on the active account's engine; returns the error or undefined if valid. */
@@ -113,13 +137,13 @@ export interface ValidatedGeneration extends VadalogGeneration {
  */
 export async function generateValidatedVadalog(
   query: string,
-  options: { context?: string; signal?: AbortSignal; validate?: ProgramValidator } = {},
+  options: { context?: string; model?: string; signal?: AbortSignal; validate?: ProgramValidator } = {},
 ): Promise<ValidatedGeneration> {
   const config = vscode.workspace.getConfiguration("prometheux");
   const autoValidate = config.get<boolean>("assistant.autoValidate", true);
   const maxAttempts = Math.max(0, config.get<number>("assistant.maxFixAttempts", 2));
 
-  let gen = await generateVadalog(query, { context: options.context, signal: options.signal });
+  let gen = await generateVadalog(query, { context: options.context, model: options.model, signal: options.signal });
   if (!options.validate || !autoValidate || !gen.code) return gen;
 
   let lastError: string | undefined;
@@ -139,7 +163,7 @@ export async function generateValidatedVadalog(
     gen = await generateVadalog(
       `The following Vadalog program failed validation on the engine with this error:\n${error}\n\n` +
         `Program:\n${code}\n\nReturn a corrected, runnable Vadalog program that fixes the error.`,
-      { context: options.context, signal: options.signal },
+      { context: options.context, model: options.model, signal: options.signal },
     );
   }
   return { ...gen, valid: false, validationError: lastError };

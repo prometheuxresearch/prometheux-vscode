@@ -77,11 +77,18 @@ function buildMcpServer(backend: AssistantBackend): McpServer {
           .string()
           .optional()
           .describe("Optional existing Vadalog code, a schema, or input predicates to build on."),
+        model: z
+          .string()
+          .optional()
+          .describe(
+            "Optional. The generation model, e.g. anthropic:claude-opus-5-5; omit to use the configured one. " +
+              "Models other than the service default need a Prometheux service key.",
+          ),
       },
     },
-    async ({ query, context }) => {
+    async ({ query, context, model }) => {
       const target = backend.validateTarget();
-      const generation = await generateValidatedVadalog(query, { context, validate: backend.validate });
+      const generation = await generateValidatedVadalog(query, { context, model, validate: backend.validate });
       return text(generationText(generation, target));
     },
   );
