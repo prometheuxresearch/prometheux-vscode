@@ -1,7 +1,9 @@
 // The loopback HTTP side of the Cursor MCP server. Each window (extension host) runs its own, on
 // a port of its own, and answers only requests that carry the secret it was registered with:
 // a window must never serve another window's agent, whose active account may differ, and no other
-// local process may run programs on the user's accounts. No `vscode` import: the unit tests bundle
+// local process may run programs on the user's accounts. The secret is in the URL path as well as
+// in a bearer header: Cursor's shared MCP process does not send the headers an extension registers,
+// so a header-only server got a 401 on every request. No `vscode` import: the unit tests bundle
 // this file.
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import * as http from "node:http";
@@ -11,9 +13,10 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 
 export interface McpHttpServer {
+  /** Carries the secret in its path; the only thing a client needs. */
   url: string;
   port: number;
-  /** For the client to send on every request; requests without them are refused with 401. */
+  /** The same secret as a bearer header, for clients that call the plain `/mcp` path. */
   headers: Record<string, string>;
   close(): Promise<void>;
 }
@@ -41,14 +44,22 @@ function sameSecret(given: string | undefined, expected: Buffer): boolean {
   return value.length === expected.length && timingSafeEqual(value, expected);
 }
 
+/** The path's secret (`/mcp/<secret>`), or the bearer header's for the plain `/mcp` path. */
+function givenSecret(req: http.IncomingMessage): string | undefined {
+  const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+  if (path.startsWith("/mcp/")) return path.slice("/mcp/".length);
+  if (path !== "/mcp") return undefined;
+  return /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+}
+
 /**
  * Serves MCP on 127.0.0.1, one MCP session per `mcp-session-id` so the client can reconnect.
  * `preferredPort` (the port this window had before a reload) keeps the URL stable when it is free;
  * otherwise any free port is used.
  */
 export async function startMcpHttpServer(build: () => McpServer, preferredPort?: number): Promise<McpHttpServer> {
-  const authorization = `Bearer ${randomBytes(32).toString("base64url")}`;
-  const expected = Buffer.from(authorization);
+  const secret = randomBytes(32).toString("base64url");
+  const expected = Buffer.from(secret);
   const transports = new Map<string, StreamableHTTPServerTransport>();
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse, raw: string): Promise<void> {
@@ -89,7 +100,7 @@ export async function startMcpHttpServer(build: () => McpServer, preferredPort?:
       res.end();
       return;
     }
-    if (!sameSecret(req.headers.authorization, expected)) {
+    if (!sameSecret(givenSecret(req), expected)) {
       res.statusCode = 401;
       res.end();
       return;
@@ -110,9 +121,9 @@ export async function startMcpHttpServer(build: () => McpServer, preferredPort?:
   const { port } = httpServer.address() as AddressInfo;
 
   return {
-    url: `http://127.0.0.1:${port}/mcp`,
+    url: `http://127.0.0.1:${port}/mcp/${secret}`,
     port,
-    headers: { Authorization: authorization },
+    headers: { Authorization: `Bearer ${secret}` },
     close: async () => {
       await Promise.all([...transports.values()].map((transport) => transport.close()));
       await new Promise<void>((resolve) => {

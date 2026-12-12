@@ -24,9 +24,10 @@ function windowServer(account, preferredPort) {
   }, preferredPort);
 }
 
-async function callWhoami(server) {
+/** Calls the tool the way Cursor does: with the registered URL only, no headers. */
+async function callWhoami(server, url = server.url, headers = {}) {
   const client = new Client({ name: "test-client", version: "0" });
-  await client.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: server.headers } }));
+  await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
   try {
     const result = await client.callTool({ name: "whoami", arguments: {} });
     return result.content[0].text;
@@ -65,13 +66,29 @@ test("two windows get two servers, and each answers with its own window's accoun
 test("a request without this window's secret is refused", async () => {
   const a = await windowServer("A");
   const b = await windowServer("B");
+  const plain = `http://127.0.0.1:${a.port}/mcp`;
+  const secretOf = (server) => new URL(server.url).pathname.slice("/mcp/".length);
   try {
-    assert.equal((await post(a.url)).status, 401);
-    assert.equal((await post(a.url, { Authorization: "Bearer wrong" })).status, 401);
-    assert.equal((await post(a.url, b.headers)).status, 401);
-    assert.equal((await post(a.url, a.headers)).status, 200);
+    assert.equal((await post(a.url)).status, 200);
+    assert.equal((await post(plain)).status, 401);
+    assert.equal((await post(`${plain}/wrong`)).status, 401);
+    assert.equal((await post(`${plain}/${secretOf(b)}`)).status, 401);
+    assert.equal((await post(`${plain}/`)).status, 401);
+    assert.equal((await post(plain, { Authorization: "Bearer wrong" })).status, 401);
+    assert.equal((await post(plain, b.headers)).status, 401);
+    assert.equal((await post(plain, a.headers)).status, 200);
+    assert.equal((await post(`http://127.0.0.1:${a.port}/other/${secretOf(a)}`)).status, 404);
   } finally {
     await Promise.all([a.close(), b.close()]);
+  }
+});
+
+test("the plain /mcp path with the bearer header still works", async () => {
+  const a = await windowServer("A");
+  try {
+    assert.equal(await callWhoami(a, `http://127.0.0.1:${a.port}/mcp`, a.headers), "A");
+  } finally {
+    await a.close();
   }
 });
 
