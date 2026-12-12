@@ -76,24 +76,27 @@ function tests() {
 
   test("the old single sign-ins become accounts once, even when reloads overlap", async () => {
     const { secrets, globalState } = api.storage;
-    // What the single-connection version left: prometheux.apiUrl + its token, prometheux.foundry.*
-    // (settings it no longer declares, so written to the settings file, as on a user's machine).
-    const settingsFile = uri(".vscode/settings.json");
-    await vscode.workspace.fs.writeFile(settingsFile, new TextEncoder().encode(JSON.stringify({
-      "prometheux.apiUrl": "https://legacy.example/api",
-      "prometheux.foundry.url": process.env.FOUNDRY_URL,
-      "prometheux.foundry.ontology": process.env.FOUNDRY_ONTOLOGY,
-    })));
-    await waitFor(() => vscode.workspace.getConfiguration("prometheux").get("apiUrl"), "the old settings to load");
+    // What the single-connection version left: prometheux.apiUrl + its token, prometheux.foundry.*.
+    // Passed in, not written to .vscode/settings.json: VS Code reloads a rewritten settings file
+    // asynchronously, and a migration that reads during the reload finds no apiUrl.
+    const oldSettings = {
+      apiUrl: "https://legacy.example/api",
+      "foundry.url": process.env.FOUNDRY_URL,
+      "foundry.ontology": process.env.FOUNDRY_ONTOLOGY,
+    };
     await secrets.store("prometheux.token:https://legacy.example/api", "legacy-token");
     await secrets.store(`prometheux.foundry.token:${process.env.FOUNDRY_URL}`, process.env.FOUNDRY_TOKEN);
     await globalState.update("prometheux.accounts.migrated", false);
-    const restarted = new (api.accounts.constructor)(secrets, globalState, { get: () => undefined, update: async () => undefined });
+    const restarted = new (api.accounts.constructor)(
+      secrets,
+      globalState,
+      { get: () => undefined, update: async () => undefined },
+      () => ({ get: (key) => oldSettings[key] }),
+    );
     await Promise.all([restarted.reload(), restarted.reload(), restarted.reload()]);
     const legacy = restarted.all.filter((account) => account.url === "https://legacy.example/api");
     assert.strictEqual(legacy.length, 1, JSON.stringify({
       accounts: restarted.all.map((a) => [a.name, a.url]),
-      apiUrl: vscode.workspace.getConfiguration("prometheux").get("apiUrl") ?? null,
       legacyToken: !!(await secrets.get("prometheux.token:https://legacy.example/api")),
     }));
     assert.strictEqual(await restarted.token(legacy[0]), "legacy-token");
@@ -101,7 +104,6 @@ function tests() {
     assert.strictEqual(restarted.all.filter((a) => a.source === "stored" && a.platform === "foundry").length, 1);
     await restarted.remove(legacy[0].id);
     restarted.dispose();
-    await vscode.workspace.fs.writeFile(settingsFile, new TextEncoder().encode("{}\n"));
     await api.accounts.reload();
   });
 
