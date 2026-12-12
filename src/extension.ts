@@ -103,10 +103,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     output,
   );
   // Local files run where the active account is; on Prometheux a single file keeps the runner's
-  // own path (a downloaded concept gets its binds and upstream concepts).
+  // own path (a downloaded concept gets its binds and upstream concepts). On Foundry anything else
+  // (an untitled tab, another extension, a diff view) would fall through to the Prometheux path
+  // and ask for a Prometheux account.
   runner.route = async (uri) => {
-    if (!onFoundry() || uri.scheme !== "file" || !isVadalogFile(uri)) return false;
-    await files.run([uri]);
+    if (!onFoundry()) return false;
+    if (uri.scheme === "file" && isVadalogFile(uri)) {
+      await files.run([uri]);
+    } else {
+      await results.show({
+        type: "error",
+        title: vscode.workspace.asRelativePath(uri),
+        message: "Foundry accounts run Vadalog files saved on disk (.vada or .vadalog). Save this file with one of these extensions, then run it again.",
+      });
+    }
     return true;
   };
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
