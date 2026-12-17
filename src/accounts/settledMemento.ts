@@ -4,17 +4,15 @@
 // VS Code echoes every write to an extension's global state back to the extension host and
 // replaces the whole stored object with the echoed one. An echo of an earlier write that arrives
 // after a later update briefly reverts that update, so a read right after writing can see the
-// old accounts or the old active account. This wrapper answers with its own last write until
-// storage agrees with it, or until `settleMs` passes (another window may legitimately have
-// written since).
+// old accounts or the old active account. Storage can agree with a write and then revert again
+// when a later echo lands, so this wrapper answers with its own last write for `settleMs`
+// whatever storage says, then trusts storage again (another window may have written since).
 
 /** The part of `vscode.Memento` the accounts use. */
 export interface MementoLike {
   get<T>(key: string): T | undefined;
   update(key: string, value: unknown): Thenable<void>;
 }
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export class SettledMemento implements MementoLike {
   private readonly written = new Map<string, { value: unknown; until: number }>();
@@ -28,11 +26,10 @@ export class SettledMemento implements MementoLike {
   get<T>(key: string): T | undefined;
   get<T>(key: string, defaultValue: T): T;
   get<T>(key: string, defaultValue?: T): T | undefined {
-    const stored = this.storage.get<T>(key);
     const own = this.written.get(key);
-    if (own && !same(stored, own.value) && this.now() < own.until) return (own.value as T | undefined) ?? defaultValue;
+    if (own && this.now() < own.until) return (own.value as T | undefined) ?? defaultValue;
     this.written.delete(key);
-    return stored ?? defaultValue;
+    return this.storage.get<T>(key) ?? defaultValue;
   }
 
   async update(key: string, value: unknown): Promise<void> {

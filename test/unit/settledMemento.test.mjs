@@ -22,7 +22,7 @@ function echoingStorage() {
   };
 }
 
-test("a stale echo does not undo the last write: reads keep it until storage agrees", () => {
+test("a stale echo does not undo the last writes, even after storage agreed once", () => {
   let now = 0;
   const storage = echoingStorage();
   const memento = new SettledMemento(storage, 5_000, () => now);
@@ -31,11 +31,12 @@ test("a stale echo does not undo the last write: reads keep it until storage agr
   storage.echo(0); // the echo of the first write: no "active" yet
   assert.deepEqual(memento.get("accounts"), ["globex"]);
   assert.equal(memento.get("active"), "globex");
-  storage.echo(1); // storage caught up: reads come from storage again
-  assert.equal(memento.get("active"), "globex");
-  now = 1;
-  storage.echo(0);
-  assert.equal(memento.get("active"), undefined, "once settled, storage is the source again");
+  storage.echo(1); // storage caught up...
+  assert.deepEqual(memento.get("accounts"), ["globex"]);
+  storage.update("accounts", undefined); // ...and an even older echo (no accounts) lands: seen in CI
+  assert.deepEqual(memento.get("accounts"), ["globex"]);
+  now = 5_000;
+  assert.equal(memento.get("accounts"), undefined, "after the settle time storage is the source again");
 });
 
 test("another window's later write wins once the own write is older than the settle time", () => {
