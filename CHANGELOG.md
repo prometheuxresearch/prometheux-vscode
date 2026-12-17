@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Prometheux Cloud is at `platform.onpx.ai`.** An API key with no URL now connects to
+  `https://platform.onpx.ai/jarvispy/<organization>/<username>`, the platform's address since it
+  moved to GCP; accounts saved with `api.prometheux.ai` keep working and still count as Cloud.
+- **A URL copied from the app's cURL snippets works.** A trailing `/api/v1` is dropped, since the
+  SDK adds it.
+- **A wrong URL says so.** When the URL answers with a web page (the app's address, or a user path
+  the platform does not have), Test Connection and the Ontologies view report "No Prometheux API
+  at this URL" instead of `Invalid JSON response from server`.
+
 ## 0.2.8 — 2026-12-12
 
 - **Choose the model that generates Vadalog.** `prometheux.assistant.model` (or **Prometheux:
