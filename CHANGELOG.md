@@ -10,6 +10,10 @@
 - **A wrong URL says so.** When the URL answers with a web page (the app's address, or a user path
   the platform does not have), Test Connection and the Ontologies view report "No Prometheux API
   at this URL" instead of `Invalid JSON response from server`.
+- **A just-added account stays active.** VS Code can briefly hand back an earlier version of the
+  extension's stored state right after a write, so saving an account and choosing it could
+  leave the previous account active. The accounts now read their own last write until storage
+  agrees.
 
 ## 0.2.8 — 2026-12-12
 

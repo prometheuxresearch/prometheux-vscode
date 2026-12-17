@@ -10,6 +10,7 @@ export {
   migrateLegacy,
   notAnApiMessage,
 } from "../accounts/model";
+export { SettledMemento } from "../accounts/settledMemento";
 export { FoundryClient, FoundryError } from "../foundry/client";
 export { annotations, FoundryBackend } from "./backend";
 export { modelAnnotation, planPrograms, runPlan, UPSTREAM_HEADER } from "./programPlan";
