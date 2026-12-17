@@ -5,7 +5,17 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-const { accountContextValue, accountFromForm, chooseActive, cloudUrlFromToken, detectedAccounts, dropDuplicates, migrateLegacy } = createRequire(import.meta.url)(
+const {
+  accountContextValue,
+  accountFromForm,
+  chooseActive,
+  cloudUrlFromToken,
+  detectedAccounts,
+  dropDuplicates,
+  isCloudUrl,
+  migrateLegacy,
+  notAnApiMessage,
+} = createRequire(import.meta.url)(
   "../../out/unit/run.cjs",
 );
 
@@ -33,9 +43,29 @@ test("a Foundry account needs a name, an https URL, an ontology and a token; the
 test("a Prometheux Cloud account can leave the URL empty: it comes from the API key", () => {
   const key = jwt({ organization: "acme", username: "ana" });
   const result = accountFromForm({ name: "personal", platform: "prometheux", url: "", token: key }, undefined, ids());
-  assert.equal(result.account.url, "https://api.prometheux.ai/jarvispy/acme/ana");
+  assert.equal(result.account.url, "https://platform.onpx.ai/jarvispy/acme/ana");
   assert.equal(result.account.ontology, undefined);
   assert.equal(cloudUrlFromToken("not-a-jwt"), undefined);
+});
+
+test("a URL copied with the app's /api/v1 suffix loses it: the SDK adds it", () => {
+  const form = { name: "personal", platform: "prometheux", token: "px" };
+  for (const url of ["https://platform.onpx.ai/jarvispy/acme/ana/api/v1", "https://platform.onpx.ai/jarvispy/acme/ana/api/v1/", " https://platform.onpx.ai/jarvispy/acme/ana/ "]) {
+    assert.equal(accountFromForm({ ...form, url }, undefined, ids()).account.url, "https://platform.onpx.ai/jarvispy/acme/ana");
+  }
+});
+
+test("the hosted platform is recognised at its current and its legacy address", () => {
+  assert.equal(isCloudUrl("https://platform.onpx.ai/jarvispy/acme/ana"), true);
+  assert.equal(isCloudUrl("https://api.prometheux.ai/jarvispy/acme/ana"), true);
+  assert.equal(isCloudUrl("https://platform.onpx.ai"), false);
+  assert.equal(isCloudUrl("https://acme.example/jarvispy/acme/ana"), false);
+});
+
+test("a web page instead of the API is reported as a wrong URL; other errors are left alone", () => {
+  assert.match(notAnApiMessage("Invalid JSON response from server: <!DOCTYPE html>"), /No Prometheux API at this URL/);
+  assert.match(notAnApiMessage("HTTP Error 405: <html>\n<head>"), /platform\.onpx\.ai\/jarvispy/);
+  assert.equal(notAnApiMessage("HTTP Error 401: Token has been revoked"), undefined);
 });
 
 test("editing keeps the saved token only while the URL stays the same", () => {

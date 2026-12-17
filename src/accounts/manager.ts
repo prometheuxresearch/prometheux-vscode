@@ -14,6 +14,7 @@ import {
   normalizeUrl,
   sameAccount,
 } from "./model";
+import { type MementoLike, SettledMemento } from "./settledMemento";
 
 const ACCOUNTS_KEY = "prometheux.accounts";
 const ACTIVE_KEY = "prometheux.activeAccount";
@@ -67,14 +68,17 @@ export class AccountManager implements vscode.Disposable {
   // migrate twice.
   private reloading: Promise<unknown> = Promise.resolve();
   private migration: Promise<void> | undefined;
+  // Global storage reads can briefly return an earlier write (see SettledMemento).
+  private readonly globalState: MementoLike;
 
   constructor(
     private readonly secrets: vscode.SecretStorage,
-    private readonly globalState: vscode.Memento,
+    globalState: vscode.Memento,
     private readonly workspaceState: vscode.Memento,
     private readonly settings: () => Pick<vscode.WorkspaceConfiguration, "get"> = () =>
       vscode.workspace.getConfiguration("prometheux"),
   ) {
+    this.globalState = new SettledMemento(globalState);
     // `px login` / `px logout` in a terminal add or remove the px login account without a reload.
     const pxConfig = vscode.workspace.createFileSystemWatcher(
       new vscode.RelativePattern(vscode.Uri.file(pxCliHome()), "config.json"),
@@ -102,7 +106,7 @@ export class AccountManager implements vscode.Disposable {
   }
 
   private stored(): Account[] {
-    return this.globalState.get<Account[]>(ACCOUNTS_KEY, []);
+    return this.globalState.get<Account[]>(ACCOUNTS_KEY) ?? [];
   }
 
   reload(): Promise<ActiveAccount | undefined> {

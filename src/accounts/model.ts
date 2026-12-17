@@ -26,11 +26,31 @@ export interface AccountEntry extends Account {
 }
 
 export const PLATFORM_LABELS: Record<Platform, string> = { prometheux: "Prometheux", foundry: "Palantir Foundry" };
-export const CLOUD_API = "https://api.prometheux.ai/jarvispy";
+export const CLOUD_API = "https://platform.onpx.ai/jarvispy";
+// The hosted platform's address before it moved to GCP; still served, by the same platform.
+export const LEGACY_CLOUD_API = "https://api.prometheux.ai/jarvispy";
 export const LOCAL_URL = "http://localhost:8000";
 
+/** Whether a URL is on the hosted Prometheux platform (current or legacy address). */
+export function isCloudUrl(url: string): boolean {
+  return url.startsWith(`${CLOUD_API}/`) || url.startsWith(`${LEGACY_CLOUD_API}/`);
+}
+
+/**
+ * Trims a pasted URL. The SDK adds `/api/v1` itself, so a URL copied from the app's cURL
+ * snippets (`…/<username>/api/v1`) loses it.
+ */
 export function normalizeUrl(url: string): string {
-  return url.trim().replace(/\/+$/, "");
+  return url.trim().replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+}
+
+/**
+ * The message to show when a Prometheux URL answered with a web page instead of the API: the
+ * app's address or a user path that does not exist on the platform. Undefined for other errors.
+ */
+export function notAnApiMessage(message: string): string | undefined {
+  if (!message.startsWith("Invalid JSON response") && !/<html/i.test(message)) return undefined;
+  return `No Prometheux API at this URL. Use the API URL, e.g. ${CLOUD_API}/<organization>/<username>, or leave it empty to work it out from an API key.`;
 }
 
 /** Organization and username claims of a Prometheux Cloud API key, when it is a JWT that has them. */
@@ -86,7 +106,7 @@ export function accountFromForm(
       problem:
         form.platform === "foundry"
           ? "Enter the Foundry URL, e.g. https://acme.palantirfoundry.com"
-          : "Enter the API URL, e.g. https://api.prometheux.ai/jarvispy/<organization>/<username>",
+          : `Enter the API URL, e.g. ${CLOUD_API}/<organization>/<username>`,
     };
   }
   try {
@@ -191,7 +211,7 @@ export function migrateLegacy(
   if (legacy.prometheux) {
     prometheuxId = newId();
     const url = normalizeUrl(legacy.prometheux.url);
-    const name = url.startsWith(CLOUD_API) ? "Prometheux Cloud" : url === LOCAL_URL ? "Local development" : new URL(url).host;
+    const name = isCloudUrl(url) ? "Prometheux Cloud" : url === LOCAL_URL ? "Local development" : new URL(url).host;
     accounts.push({ id: prometheuxId, name, platform: "prometheux", url });
     tokens[prometheuxId] = legacy.prometheux.token;
   }
@@ -242,7 +262,7 @@ export function accountContextValue(source: AccountSource, active: boolean): str
   return `account.${kinds[source]}.${active ? "active" : "inactive"}`;
 }
 
-/** "staging · Prometheux · api.prometheux.ai" */
+/** "staging · Prometheux · platform.onpx.ai" */
 export function describeAccount(account: Account): string {
   let host = account.url;
   try {

@@ -1,12 +1,12 @@
 // The account form's script (bundled to dist/webview/accountForm.js; runs in the webview).
 // Values are set with `.value` / `textContent`, never HTML.
 import type { FormMessage, FormRequest } from "../accounts/accountEditor";
-import type { AccountForm, Platform } from "../accounts/model";
+import { type AccountForm, CLOUD_API, isCloudUrl, type Platform } from "../accounts/model";
 
 declare function acquireVsCodeApi(): { postMessage(message: FormRequest): void };
 const vscode = acquireVsCodeApi();
 
-const CLOUD_HINT = "Leave empty: it is worked out from the API key (https://api.prometheux.ai/jarvispy/<organization>/<username>).";
+const CLOUD_HINT = `Leave empty: it is worked out from the API key (${CLOUD_API}/<organization>/<username>).`;
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => element<HTMLInputElement>(id);
 
@@ -74,7 +74,7 @@ window.addEventListener("message", (event: MessageEvent<FormMessage>) => {
     input("functionSuffix").value = message.form.functionSuffix ?? "PX";
     const url = message.form.url;
     element<HTMLSelectElement>("where").value =
-      !url || url.startsWith("https://api.prometheux.ai/") ? "cloud" : url.startsWith("http://localhost") ? "local" : "custom";
+      !url || isCloudUrl(url) ? "cloud" : url.startsWith("http://localhost") ? "local" : "custom";
     refresh();
   }
   if (message.type === "result") status(message.ok, message.message);
