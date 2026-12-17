@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.9 — 2026-12-17
 
 - **Prometheux Cloud is at `platform.onpx.ai`.** An API key with no URL now connects to
   `https://platform.onpx.ai/jarvispy/<organization>/<username>`, the platform's address since it
