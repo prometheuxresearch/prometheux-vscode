@@ -1,6 +1,7 @@
 import type { Concept, Project as Ontology } from "@pmtx/chain";
 import * as vscode from "vscode";
 import { type ConceptStore, conceptUri } from "./concepts";
+import { notAnApiMessage } from "./accounts/model";
 import type { ConnectionManager } from "./connection";
 
 const CONCEPT_ICONS: Record<string, string> = {
@@ -69,7 +70,8 @@ class MessageItem extends vscode.TreeItem {
 type Node = OntologyItem | ConceptItem | MessageItem;
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+  return notAnApiMessage(message) ?? message;
 }
 
 /** Tree of ontologies and their concepts for the active connection. */

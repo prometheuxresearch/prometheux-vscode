@@ -3,7 +3,7 @@
 Run **Prometheux: Sign In** and choose where your platform runs:
 
 - **Prometheux Cloud**: paste an API key (Settings → API keys in the Prometheux app). The URL
-  `https://api.prometheux.ai/jarvispy/<organization>/<username>` is worked out from the token.
+  `https://platform.onpx.ai/jarvispy/<organization>/<username>` is worked out from the token.
 - **Self-hosted / BYOC**: enter your platform's API URL, then the token.
 - **Local development**: `http://localhost:8000`; a development backend accepts `devtoken`.
 
