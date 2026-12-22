@@ -100,3 +100,49 @@ export class PrometheuxBackend implements Backend {
     return result.valid ? undefined : (result.error ?? "The program is not valid.");
   }
 }
+
+/**
+ * `prometheux.publicEngine` as the SDK's base URL. A pasted endpoint loses its
+ * `/api/v1/vadalog/evaluate`, `/api/v1/vadalog` or `/api/v1` tail (the SDK adds the path);
+ * empty when the setting is empty.
+ */
+export function publicEngineUrl(setting: string | undefined): string {
+  const trimmed = (setting ?? "").trim().replace(/\/+$/, "");
+  return trimmed.replace(/\/api\/v1(\/vadalog(\/evaluate)?)?$/, "");
+}
+
+/**
+ * Prometheux's public Vadalog engine: an engine gateway that answers the platform's
+ * `/api/v1/vadalog` calls without an account. Where loose Vadalog files run and validate when no
+ * account is active. Inline facts and rules only, no data sources, no compute.
+ */
+export class PublicEngineBackend implements Backend {
+  readonly platform = "prometheux" as const;
+  readonly label: string;
+  readonly maxParallel = 1;
+  private readonly engine: PrometheuxBackend;
+
+  constructor(client: Prometheux, url: string) {
+    this.engine = new PrometheuxBackend(client);
+    this.label = `the public Vadalog engine (${publicEngineHost(url)})`;
+  }
+
+  analyze(program: string, signal?: AbortSignal) {
+    return this.engine.analyze(program, signal);
+  }
+  run(program: string, options?: { id?: string; signal?: AbortSignal }) {
+    return this.engine.run(program, options);
+  }
+  validate(program: string, signal?: AbortSignal) {
+    return this.engine.validate(program, signal);
+  }
+}
+
+/** The host of the public engine, for labels; the URL itself when it does not parse. */
+export function publicEngineHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}

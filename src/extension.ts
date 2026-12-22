@@ -17,7 +17,7 @@ import { prepareProgram } from "./localProgram";
 import { LocalSync } from "./localSync";
 import { ResultsView } from "./resultsView";
 import { Runner } from "./runner";
-import { type Backend, FoundryBackend, PrometheuxBackend } from "./run/backend";
+import { type Backend, FoundryBackend, PrometheuxBackend, PublicEngineBackend, publicEngineHost, publicEngineUrl } from "./run/backend";
 import { FilesRunner } from "./run/filesRunner";
 import { PlatformValidator } from "./validation";
 import { type AssistantBackend, runViaEngineRest, useAssistantSecrets } from "./vadalog/assistant";
@@ -81,6 +81,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   const validator = new PlatformValidator(connections, store);
   const accountsView = new AccountsView(accounts);
   const onFoundry = () => accounts.active?.account.platform === "foundry";
+  /** The public engine's URL, when no account is active and `prometheux.publicEngine` is set. */
+  const publicEngine = () =>
+    accounts.active ? "" : publicEngineUrl(vscode.workspace.getConfiguration("prometheux").get<string>("publicEngine"));
+  /** Whether files run and validate through the files runner rather than the Prometheux account. */
+  const viaFilesRunner = () => onFoundry() || publicEngine() !== "";
   // Downloaded ontologies are a Prometheux thing: the Local view lists them on Prometheux accounts.
   local.showOntologies = () => !onFoundry();
 
@@ -95,27 +100,31 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     if (active?.account.platform === "prometheux") {
       return new PrometheuxBackend(connections.requireClient(), () => computes.compute());
     }
+    const engine = publicEngine();
+    // The public engine takes no key; the SDK insists on a token, so it gets a placeholder.
+    if (engine) return new PublicEngineBackend(new Prometheux({ baseUrl: engine, token: "public" }), engine);
     throw new Error("Not connected: add an account (Prometheux: Add Account) or switch to one.");
   };
   const files = new FilesRunner(
     backend,
-    async (b) => (b.platform === "prometheux" ? computes.ensureReady() : true),
+    async (b) => (b.platform === "prometheux" && !(b instanceof PublicEngineBackend) ? computes.ensureReady() : true),
     results,
     output,
   );
   // Local files run where the active account is; on Prometheux a single file keeps the runner's
-  // own path (a downloaded concept gets its binds and upstream concepts). On Foundry anything else
-  // (an untitled tab, another extension, a diff view) would fall through to the Prometheux path
-  // and ask for a Prometheux account.
+  // own path (a downloaded concept gets its binds and upstream concepts). On Foundry, or on the
+  // public engine when there is no account, anything else (an untitled tab, another extension, a
+  // diff view) would fall through to the Prometheux path and ask for a Prometheux account.
   runner.route = async (uri) => {
-    if (!onFoundry()) return false;
+    if (!viaFilesRunner()) return false;
     if (uri.scheme === "file" && isVadalogFile(uri)) {
       await files.run([uri]);
     } else {
+      const where = onFoundry() ? "Foundry accounts run" : `Without an account, ${backend().label} runs`;
       await results.show({
         type: "error",
         title: vscode.workspace.asRelativePath(uri),
-        message: "Foundry accounts run Vadalog files saved on disk (.vada or .vadalog). Save this file with one of these extensions, then run it again.",
+        message: `${where} Vadalog files saved on disk (.vada or .vadalog). Save this file with one of these extensions, then run it again.`,
       });
     }
     return true;
@@ -124,10 +133,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   status.command = "prometheux.switchAccount";
   const updateStatus = () => {
     const active = accounts.active?.account;
-    status.text = active
-      ? `$(${active.platform === "foundry" ? "cloud" : "account"}) ${active.name} · ${active.platform === "foundry" ? "Foundry" : "Prometheux"}`
-      : "$(account) Prometheux: Add Account";
-    status.tooltip = active ? `${active.name}: ${describeAccount(active)}\nClick to switch account.` : "No account yet. Click to add one.";
+    const engine = publicEngine();
+    if (active) {
+      status.text = `$(${active.platform === "foundry" ? "cloud" : "account"}) ${active.name} · ${active.platform === "foundry" ? "Foundry" : "Prometheux"}`;
+      status.tooltip = `${active.name}: ${describeAccount(active)}\nClick to switch account.`;
+    } else if (engine) {
+      status.text = "$(globe) Public engine";
+      status.tooltip = `No account: Vadalog files run and validate on the public engine at ${publicEngineHost(engine)} (prometheux.publicEngine). The programs you run are sent there.\nClick to add an account.`;
+    } else {
+      status.text = "$(account) Prometheux: Add Account";
+      status.tooltip = "No account yet. Click to add one.";
+    }
     status.show();
   };
 
@@ -144,7 +160,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     vscode.window.createTreeView("prometheux.accounts", { treeDataProvider: accountsView }),
     vscode.workspace.onDidSaveTextDocument((document) => {
       const enabled = vscode.workspace.getConfiguration("prometheux").get<boolean>("validateOnSave", true);
-      if (enabled && onFoundry() && isVadalogFile(document.uri)) void files.validate(document).catch(() => undefined);
+      if (enabled && viaFilesRunner() && isVadalogFile(document.uri)) void files.validate(document).catch(() => undefined);
     }),
     computes,
     store,
@@ -323,7 +339,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     command("prometheux.validate", async () => {
       const document = vscode.window.activeTextEditor?.document;
       if (!document) return;
-      if (onFoundry() && isVadalogFile(document.uri)) await files.validate(document, true);
+      if (viaFilesRunner() && isVadalogFile(document.uri)) await files.validate(document, true);
       else await validator.validate(document);
     }),
     // From the Local view (one item, or the whole selection) or the command palette (the editor).
@@ -375,7 +391,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   const runEndpoint = () => vscode.workspace.getConfiguration("prometheux").get<string>("assistant.runEndpoint")?.trim();
   const accountLabel = () => {
     const active = accounts.active?.account;
-    return active ? `${active.name} (${describeAccount(active)})` : "no account (none is active)";
+    if (active) return `${active.name} (${describeAccount(active)})`;
+    const engine = publicEngine();
+    return engine ? `${backend().label}, no account being active (prometheux.publicEngine)` : "no account (none is active)";
   };
   const assistantBackend: AssistantBackend = {
     validate: async (program) => backend().validate(program),

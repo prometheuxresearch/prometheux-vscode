@@ -12,7 +12,7 @@ export {
 } from "../accounts/model";
 export { SettledMemento } from "../accounts/settledMemento";
 export { FoundryClient, FoundryError } from "../foundry/client";
-export { annotations, FoundryBackend } from "./backend";
+export { annotations, FoundryBackend, PublicEngineBackend, publicEngineHost, publicEngineUrl } from "./backend";
 export { modelAnnotation, planPrograms, runPlan, UPSTREAM_HEADER } from "./programPlan";
 export { resultsMessage, runFiles } from "./runFiles";
 export { excludeMatcher } from "../fileExclude";

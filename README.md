@@ -70,6 +70,11 @@ After installing:
 2. Open a folder with `.vada` / `.vadalog` files, or create one with **New Vadalog File**.
 3. Press ▶ next to a file in **Local → Files**, or `Cmd/Ctrl+Shift+Enter` in its editor.
 
+No account yet? Vadalog files still run and validate, on Prometheux's **public Vadalog engine**
+(`prometheux.publicEngine`, `https://engine.onpx.ai`): inline facts and rules only, no data
+sources, rate-limited, and the programs you run are sent there. The status bar says
+**Public engine** while that is the case. An account, once active, takes over.
+
 The extension needs a [trusted workspace](https://code.visualstudio.com/docs/editor/workspace-trust):
 it sends the workspace's programs to the account you connect.
 
@@ -246,6 +251,7 @@ program are exchanged.
 | `prometheux.results.maxRows` | `1000` | Rows rendered per table for evaluated programs. |
 | `prometheux.results.reveal` | `true` | Reveal the Results panel when a run starts. |
 | `prometheux.validateOnSave` | `true` | Validate on the platform when saving. |
+| `prometheux.publicEngine` | `https://engine.onpx.ai` | Where files run and validate when no account is active. Empty turns it off. |
 | `prometheux.languageServer.diagnostics` | `false` | Show the local language server's diagnostics (see below). |
 | `prometheux.pxPath` | `px` | The px CLI, for downloading ontologies. |
 | `prometheux.foundry.applyOutputs` | `true` | On a Foundry account, whether a run applies the Actions its output binds name. |

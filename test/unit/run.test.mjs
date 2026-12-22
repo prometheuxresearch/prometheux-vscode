@@ -4,8 +4,20 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-const { FoundryClient, FoundryBackend, annotations, planPrograms, runPlan, runFiles, resultsMessage, modelAnnotation, UPSTREAM_HEADER } =
-  createRequire(import.meta.url)("../../out/unit/run.cjs");
+const {
+  FoundryClient,
+  FoundryBackend,
+  PublicEngineBackend,
+  annotations,
+  planPrograms,
+  publicEngineHost,
+  publicEngineUrl,
+  runPlan,
+  runFiles,
+  resultsMessage,
+  modelAnnotation,
+  UPSTREAM_HEADER,
+} = createRequire(import.meta.url)("../../out/unit/run.cjs");
 
 const ICE = "foundry.`globex-4f2a91`.prometheux.ice";
 const iceberg = (predicate, table) => ({ predicate, datasourceType: "iceberg", path: ICE, table });
@@ -240,4 +252,22 @@ test("annotations: outputs, and binds split into what a program reads and writes
 test("annotations: a % inside a string is not a comment", () => {
   const found = annotations('@bind("p", "csv", "disk/a%b", "t.csv").\nq(X) <- p(X).\n@output("q").');
   assert.deepEqual(found.inputBinds, [{ predicate: "p", datasourceType: "csv", path: "disk/a%b", table: "t.csv" }]);
+});
+
+test("publicEngineUrl: a pasted engine endpoint becomes the SDK's base URL", () => {
+  assert.equal(publicEngineUrl("https://engine.onpx.ai/api/v1/vadalog/evaluate"), "https://engine.onpx.ai");
+  assert.equal(publicEngineUrl("https://engine.onpx.ai/api/v1/vadalog"), "https://engine.onpx.ai");
+  assert.equal(publicEngineUrl("https://engine.onpx.ai/api/v1/"), "https://engine.onpx.ai");
+  assert.equal(publicEngineUrl(" https://engine.onpx.ai "), "https://engine.onpx.ai");
+  assert.equal(publicEngineUrl("http://localhost:9000/"), "http://localhost:9000");
+  assert.equal(publicEngineUrl(""), "");
+  assert.equal(publicEngineUrl(undefined), "");
+});
+
+test("the public engine backend is named after its host and runs one program at a time", () => {
+  const backend = new PublicEngineBackend({ vadalog: {} }, "https://engine.onpx.ai");
+  assert.equal(backend.label, "the public Vadalog engine (engine.onpx.ai)");
+  assert.equal(backend.platform, "prometheux");
+  assert.equal(backend.maxParallel, 1);
+  assert.equal(publicEngineHost("not a url"), "not a url");
 });
