@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.10 — 2026-12-22
 
 - **Vadalog runs without an account.** With no account active, ▶ / `Cmd/Ctrl+Shift+Enter` and
   validate-on-save use Prometheux's public Vadalog engine (`prometheux.publicEngine`, default
