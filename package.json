@@ -605,6 +605,11 @@
           "default": true,
           "description": "Validate Vadalog files and concepts on the platform when they are saved."
         },
+        "prometheux.publicEngine": {
+          "type": "string",
+          "default": "https://engine.onpx.ai",
+          "markdownDescription": "Where Vadalog files run and validate when **no account is active**: Prometheux's public Vadalog engine. Inline facts and rules only (no data sources), rate-limited, and the programs you run are sent there. Empty turns it off. Never used while an account is active."
+        },
         "prometheux.pxPath": {
           "type": "string",
           "default": "px",

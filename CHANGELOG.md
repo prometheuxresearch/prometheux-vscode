@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Vadalog runs without an account.** With no account active, ▶ / `Cmd/Ctrl+Shift+Enter` and
+  validate-on-save use Prometheux's public Vadalog engine (`prometheux.publicEngine`, default
+  `https://engine.onpx.ai`): inline facts and rules only, rate-limited, and the program is sent
+  there. The status bar shows **Public engine**, the Results panel and the assistant's
+  **Run Vadalog** tool name it, and an active account always takes over. Empty the setting to
+  turn it off.
+
 ## 0.2.9 — 2026-12-17
 
 - **Prometheux Cloud is at `platform.onpx.ai`.** An API key with no URL now connects to
